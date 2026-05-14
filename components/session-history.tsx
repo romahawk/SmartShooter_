@@ -18,8 +18,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { ZONES } from '@/lib/data'
 import { deleteSessionWithRounds } from '@/lib/sessions'
-import type { SessionWithRounds } from '@/lib/types'
+import type { Round, SessionWithRounds } from '@/lib/types'
 
 function formatLongDate(value: string) {
   return new Date(`${value}T00:00:00`).toLocaleDateString('en-US', {
@@ -30,6 +31,27 @@ function formatLongDate(value: string) {
   })
 }
 
+function groupSessionRounds(rounds: Round[]) {
+  const grouped = new Map<number, Round[]>()
+  const zoneOrder = new Map(ZONES.map((zone, index) => [zone, index]))
+
+  for (const round of rounds) {
+    const index = round.round_index || 1
+    const list = grouped.get(index) ?? []
+    list.push(round)
+    grouped.set(index, list)
+  }
+
+  return Array.from(grouped.entries())
+    .sort(([a], [b]) => a - b)
+    .map(([roundIndex, spots]) => ({
+      roundIndex,
+      spots: spots.sort((a, b) => (zoneOrder.get(a.zone as (typeof ZONES)[number]) ?? 99) - (zoneOrder.get(b.zone as (typeof ZONES)[number]) ?? 99)),
+      makes: spots.reduce((sum, spot) => sum + spot.makes, 0),
+      attempts: spots.reduce((sum, spot) => sum + spot.attempts, 0),
+    }))
+}
+
 function SessionRow({
   session,
   onOpen,
@@ -37,6 +59,8 @@ function SessionRow({
   session: SessionWithRounds
   onOpen: () => void
 }) {
+  const roundCount = groupSessionRounds(session.rounds).length
+
   return (
     <button
       onClick={onOpen}
@@ -62,7 +86,7 @@ function SessionRow({
           <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Makes</p>
         </div>
         <div className="bg-secondary rounded-lg py-2">
-          <p className="text-sm font-bold font-mono text-foreground">{session.rounds.length}</p>
+          <p className="text-sm font-bold font-mono text-foreground">{roundCount}</p>
           <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Rounds</p>
         </div>
       </div>
@@ -79,6 +103,8 @@ function SessionDetail({
   onEdit: () => void
   onDelete: () => void
 }) {
+  const groupedRounds = groupSessionRounds(session.rounds)
+
   return (
     <div className="px-4 pb-6 overflow-y-auto">
       <div className="grid grid-cols-3 gap-2 text-center mb-4">
@@ -114,22 +140,32 @@ function SessionDetail({
       </div>
 
       <div className="flex flex-col gap-3">
-        {session.rounds.map((round) => {
+        {groupedRounds.map((round) => {
           const accuracy = round.attempts > 0 ? Math.round((round.makes / round.attempts) * 1000) / 10 : 0
           return (
-            <div key={round.id} className="bg-card border border-border rounded-xl p-4">
+            <div key={round.roundIndex} className="bg-card border border-border rounded-xl p-4">
               <div className="flex items-center justify-between mb-2">
                 <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                  Round {round.round_index}
+                  Round {round.roundIndex}
                 </p>
                 <p className="text-sm font-bold font-mono text-primary">{accuracy}%</p>
               </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-foreground">{round.zone}</span>
-                <span className="text-muted-foreground">{round.range}</span>
-                <span className="font-mono text-foreground">
+              <div className="mb-3 flex items-center justify-between rounded-lg bg-secondary px-3 py-2 text-sm">
+                <span className="text-muted-foreground">Round Result</span>
+                <span className="font-mono font-bold text-foreground">
                   {round.makes}/{round.attempts}
                 </span>
+              </div>
+              <div className="flex flex-col gap-2">
+                {round.spots.map((spot) => (
+                  <div key={spot.id} className="grid grid-cols-[minmax(0,1fr)_4.5rem_3.5rem] items-center gap-3 text-sm">
+                    <span className="truncate text-foreground">{spot.zone}</span>
+                    <span className="text-center text-muted-foreground">{spot.range}</span>
+                    <span className="text-right font-mono text-foreground">
+                      {spot.makes}/{spot.attempts}
+                    </span>
+                  </div>
+                ))}
               </div>
             </div>
           )
