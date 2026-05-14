@@ -1,6 +1,6 @@
-import { initializeApp, getApps, getApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
+import { initializeApp, getApps, getApp, type FirebaseApp } from "firebase/app";
+import { getAuth, type Auth } from "firebase/auth";
+import { getFirestore, type Firestore } from "firebase/firestore";
 import { getAnalytics, isSupported } from "firebase/analytics";
 
 const firebaseConfig = {
@@ -32,28 +32,42 @@ function assertFirebaseConfig() {
   throw new Error(`Missing or placeholder Firebase config: ${missingFirebaseConfig.join(", ")}`);
 }
 
-const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
+let app: FirebaseApp | null = null;
+let auth: Auth | null = null;
+let db: Firestore | null = null;
+let analyticsStarted = false;
 
-export const auth = getAuth(app);
-export const db = getFirestore(app);
+function getFirebaseApp() {
+  assertFirebaseConfig();
+
+  if (!app) {
+    app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
+  }
+
+  if (typeof window !== "undefined" && !analyticsStarted) {
+    analyticsStarted = true;
+    isSupported().then((supported) => {
+      if (supported && app) {
+        getAnalytics(app);
+      }
+    });
+  }
+
+  return app;
+}
 
 export function getFirebaseAuth() {
-  assertFirebaseConfig();
+  if (!auth) {
+    auth = getAuth(getFirebaseApp());
+  }
+
   return auth;
 }
 
 export function getFirebaseDb() {
-  assertFirebaseConfig();
+  if (!db) {
+    db = getFirestore(getFirebaseApp());
+  }
+
   return db;
 }
-
-// Optional analytics
-if (typeof window !== "undefined") {
-  isSupported().then((supported) => {
-    if (supported) {
-      getAnalytics(app);
-    }
-  });
-}
-
-export default app;
