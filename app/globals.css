@@ -4,31 +4,50 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: #0a0a0a;
-  --foreground: #f5f5f5;
+  --background: #070707;
+  --foreground: #f7f7f2;
   --card: #141414;
   --card-foreground: #f5f5f5;
-  --popover: #141414;
+  --surface: #101010;
+  --surface-raised: #171717;
+  --surface-subtle: #1f1f1f;
+  --popover: #171717;
   --popover-foreground: #f5f5f5;
-  --primary: #e8691c;
-  --primary-foreground: #0a0a0a;
-  --secondary: #1c1c1c;
-  --secondary-foreground: #e0e0e0;
-  --muted: #1c1c1c;
-  --muted-foreground: #737373;
-  --accent: #e8691c;
-  --accent-foreground: #0a0a0a;
-  --destructive: #ef4444;
-  --destructive-foreground: #fca5a5;
-  --border: #262626;
-  --input: #1c1c1c;
-  --ring: #e8691c;
-  --chart-1: #e8691c;
-  --chart-2: #f59e0b;
-  --chart-3: #c2410c;
-  --chart-4: #fb923c;
-  --chart-5: #fdba74;
+  --primary: #f97316;
+  --primary-foreground: #120805;
+  --analytics: #22d3ee;
+  --analytics-foreground: #061115;
+  --secondary: #202020;
+  --secondary-foreground: #ececec;
+  --muted: #1b1b1b;
+  --muted-foreground: #9a9a9a;
+  --accent: #22d3ee;
+  --accent-foreground: #061115;
+  --success: #22c55e;
+  --success-foreground: #06150b;
+  --warning: #facc15;
+  --warning-foreground: #171203;
+  --destructive: #f43f5e;
+  --destructive-foreground: #fff1f2;
+  --border: #2a2a2a;
+  --input: #1e1e1e;
+  --ring: #f97316;
+  --text-strong: #ffffff;
+  --text-body: #e7e7e2;
+  --text-subtle: #a3a3a3;
+  --text-disabled: #626262;
+  --chart-1: #f97316;
+  --chart-2: #22d3ee;
+  --chart-3: #22c55e;
+  --chart-4: #facc15;
+  --chart-5: #f43f5e;
   --radius: 0.75rem;
+  --radius-card: 0.75rem;
+  --radius-button: 0.625rem;
+  --radius-pill: 999px;
+  --shadow-card: 0 12px 32px rgb(0 0 0 / 0.28);
+  --shadow-card-hover: 0 18px 44px rgb(0 0 0 / 0.34);
+  --shadow-primary-glow: 0 0 32px rgb(249 115 22 / 0.16);
 }
 
 @theme inline {
@@ -38,21 +57,34 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-subtle: var(--surface-subtle);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-analytics: var(--analytics);
+  --color-analytics-foreground: var(--analytics-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-text-strong: var(--text-strong);
+  --color-text-body: var(--text-body);
+  --color-text-subtle: var(--text-subtle);
+  --color-text-disabled: var(--text-disabled);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -62,6 +94,12 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-card: var(--radius-card);
+  --radius-button: var(--radius-button);
+  --radius-pill: var(--radius-pill);
+  --shadow-card: var(--shadow-card);
+  --shadow-card-hover: var(--shadow-card-hover);
+  --shadow-primary-glow: var(--shadow-primary-glow);
 }
 
 @layer base {
@@ -69,7 +107,17 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
+    color: var(--text-body);
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3 {
+    color: var(--text-strong);
+    letter-spacing: 0;
   }
 }
 

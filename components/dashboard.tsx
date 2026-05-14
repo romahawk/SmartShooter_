@@ -1,7 +1,10 @@
 'use client'
 
 import { CalendarDays, Flame, Plus, Target, TrendingUp } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/ui/empty-state'
+import { MetricCard } from '@/components/ui/metric-card'
+import { SectionHeader } from '@/components/ui/section-header'
 import type { DashboardStats, Profile, SessionWithRounds } from '@/lib/types'
 
 function formatSessionDate(value: string) {
@@ -11,36 +14,28 @@ function formatSessionDate(value: string) {
   })
 }
 
-function StatTile({ label, value, icon }: { label: string; value: string | number; icon: ReactNode }) {
-  return (
-    <div className="bg-card border border-border rounded-xl p-4">
-      <div className="flex items-center justify-between mb-3">
-        <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">{label}</span>
-        <div className="text-primary">{icon}</div>
-      </div>
-      <p className="text-2xl font-bold font-mono text-foreground">{value}</p>
-    </div>
-  )
-}
-
 function RecentActivity({ sessions }: { sessions: SessionWithRounds[] }) {
   const recent = sessions.slice(0, 3)
 
   return (
     <div className="px-5 mb-5">
-      <div className="flex items-center justify-between mb-3">
-        <h2 className="text-sm font-bold text-foreground">Recent Activity</h2>
-        <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-          {sessions.length} total
-        </span>
-      </div>
+      <SectionHeader
+        title="Recent Activity"
+        action={
+          <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+            {sessions.length} total
+          </span>
+        }
+        className="mb-3"
+      />
 
       <div className="flex flex-col gap-3">
         {recent.length === 0 ? (
-          <div className="bg-card border border-border rounded-xl p-5 text-center">
-            <p className="text-sm font-semibold text-foreground mb-1">No sessions yet</p>
-            <p className="text-xs text-muted-foreground">Log a workout to start building your activity feed.</p>
-          </div>
+          <EmptyState
+            title="No sessions yet"
+            description="Log a workout to start building your activity feed."
+            className="p-5"
+          />
         ) : (
           recent.map((session) => (
             <div key={session.id} className="bg-card border border-border rounded-xl p-4">
@@ -93,13 +88,14 @@ export function Dashboard({
         <p className="text-xs text-muted-foreground mb-1">Welcome back,</p>
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-2xl font-bold tracking-tight text-foreground">{displayName}</h1>
-          <button
+          <Button
             onClick={onLogSession}
-            className="w-10 h-10 rounded-full bg-primary text-primary-foreground flex items-center justify-center"
+            size="icon"
+            className="rounded-full"
             aria-label="Log session"
           >
             <Plus className="w-5 h-5" />
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -121,10 +117,10 @@ export function Dashboard({
       </div>
 
       <div className="px-5 grid grid-cols-2 gap-3 mb-5">
-        <StatTile label="Accuracy" value={`${stats.overallAccuracy}%`} icon={<Target className="w-4 h-4" />} />
-        <StatTile label="Streak" value={stats.currentStreak} icon={<Flame className="w-4 h-4" />} />
-        <StatTile label="This Week" value={stats.currentWeekShots} icon={<CalendarDays className="w-4 h-4" />} />
-        <StatTile label="Last" value={`${stats.lastSessionAccuracy}%`} icon={<TrendingUp className="w-4 h-4" />} />
+        <MetricCard label="Accuracy" value={stats.overallAccuracy} unit="%" tone="primary" icon={<Target className="w-4 h-4" />} />
+        <MetricCard label="Streak" value={stats.currentStreak} tone="success" icon={<Flame className="w-4 h-4" />} />
+        <MetricCard label="This Week" value={stats.currentWeekShots} icon={<CalendarDays className="w-4 h-4" />} />
+        <MetricCard label="Last" value={stats.lastSessionAccuracy} unit="%" tone="analytics" icon={<TrendingUp className="w-4 h-4" />} />
       </div>
 
       {latest && (
