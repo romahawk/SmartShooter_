@@ -3,7 +3,8 @@
 import { useState, useCallback } from 'react'
 import { Plus, Trash2, Target } from 'lucide-react'
 import { ZONES, TRAINING_TYPES, RANGES, type Zone, type Range, type TrainingType, type Round } from '@/lib/data'
-import { createSessionWithRounds } from '@/lib/sessions'
+import { createSessionWithRounds, updateSessionWithRounds } from '@/lib/sessions'
+import type { SessionWithRounds } from '@/lib/types'
 
 function TrainingTypeSelector({
   selected,
@@ -167,14 +168,25 @@ function RoundCard({
 export function LogSession({
   userId,
   onSessionSaved,
+  session,
+  onCancel,
 }: {
   userId: string
   onSessionSaved: () => Promise<void>
+  session?: SessionWithRounds
+  onCancel?: () => void
 }) {
-  const [trainingType, setTrainingType] = useState<TrainingType>('Spot Shooting')
-  const [rounds, setRounds] = useState<Round[]>([
-    { id: 1, zone: 'Top Key', range: '3PT', attempts: 0, makes: 0 },
-  ])
+  const isEditing = Boolean(session)
+  const initialRounds =
+    session?.rounds.map((round, index) => ({
+      id: index + 1,
+      zone: round.zone as Zone,
+      range: round.range as Range,
+      attempts: round.attempts,
+      makes: round.makes,
+    })) ?? [{ id: 1, zone: 'Top Key' as Zone, range: '3PT' as Range, attempts: 0, makes: 0 }]
+  const [trainingType, setTrainingType] = useState<TrainingType>((session?.training_type as TrainingType) ?? 'Spot Shooting')
+  const [rounds, setRounds] = useState<Round[]>(initialRounds)
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -205,25 +217,36 @@ export function LogSession({
     setSuccess('')
 
     try {
-      await createSessionWithRounds({
+      const input = {
         userId,
         trainingType,
+        sessionDate: session?.session_date,
+        notes: session?.notes ?? undefined,
         rounds: rounds.map((round) => ({
           zone: round.zone,
           range: round.range,
           attempts: round.attempts,
           makes: round.makes,
         })),
-      })
-      setSuccess('Session saved.')
-      setRounds([{ id: 1, zone: 'Top Key', range: '3PT', attempts: 0, makes: 0 }])
+      }
+
+      if (session) {
+        await updateSessionWithRounds(session.id, input)
+      } else {
+        await createSessionWithRounds(input)
+      }
+
+      setSuccess(isEditing ? 'Session updated.' : 'Session saved.')
+      if (!isEditing) {
+        setRounds([{ id: 1, zone: 'Top Key', range: '3PT', attempts: 0, makes: 0 }])
+      }
       await onSessionSaved()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save this session.')
     } finally {
       setIsSaving(false)
     }
-  }, [onSessionSaved, rounds, trainingType, userId])
+  }, [isEditing, onSessionSaved, rounds, session, trainingType, userId])
 
   const totalAttempts = rounds.reduce((sum, r) => sum + r.attempts, 0)
   const totalMakes = rounds.reduce((sum, r) => sum + r.makes, 0)
@@ -235,9 +258,11 @@ export function LogSession({
       <div className="px-5 pt-4 pb-5">
         <div className="flex items-center gap-2 mb-1">
           <Target className="w-5 h-5 text-primary" />
-          <h1 className="text-xl font-bold tracking-tight text-foreground">Log Session</h1>
+          <h1 className="text-xl font-bold tracking-tight text-foreground">{isEditing ? 'Edit Session' : 'Log Session'}</h1>
         </div>
-        <p className="text-xs text-muted-foreground">Record your practice performance</p>
+        <p className="text-xs text-muted-foreground">
+          {isEditing ? 'Update this saved practice session' : 'Record your practice performance'}
+        </p>
       </div>
 
       {/* Training Type */}
@@ -298,13 +323,22 @@ export function LogSession({
       )}
 
       {/* Save Button - Sticky */}
-      <div className="fixed bottom-16 left-0 right-0 px-5 pb-4 pt-3 bg-gradient-to-t from-background via-background to-transparent z-10">
+      <div className={isEditing ? 'px-5 pb-5 flex gap-3' : 'fixed bottom-16 left-0 right-0 px-5 pb-4 pt-3 bg-gradient-to-t from-background via-background to-transparent z-10'}>
+        {onCancel && (
+          <button
+            onClick={onCancel}
+            disabled={isSaving}
+            className="flex-1 py-3.5 rounded-xl bg-secondary text-foreground font-bold text-sm uppercase tracking-wider disabled:opacity-60"
+          >
+            Cancel
+          </button>
+        )}
         <button
           onClick={saveSession}
           disabled={isSaving}
-          className="w-full py-3.5 rounded-xl bg-primary text-primary-foreground font-bold text-sm uppercase tracking-wider hover:brightness-110 active:scale-[0.98] transition-all disabled:opacity-60 disabled:active:scale-100"
+          className="flex-1 py-3.5 rounded-xl bg-primary text-primary-foreground font-bold text-sm uppercase tracking-wider hover:brightness-110 active:scale-[0.98] transition-all disabled:opacity-60 disabled:active:scale-100"
         >
-          {isSaving ? 'Saving...' : 'Save Session'}
+          {isSaving ? 'Saving...' : isEditing ? 'Update Session' : 'Save Session'}
         </button>
       </div>
     </div>

@@ -123,6 +123,40 @@ function mapRound(id: string, data: Record<string, unknown>): Round {
   }
 }
 
+function validateRounds(input: CreateSessionInput) {
+  const validRounds = input.rounds.map((round, index) => {
+    const attempts = Number(round.attempts)
+    const makes = Number(round.makes)
+
+    if (!round.zone || !round.range) {
+      throw new Error(`Round ${index + 1}: choose a zone and range.`)
+    }
+    if (!Number.isFinite(attempts) || attempts < 0) {
+      throw new Error(`Round ${index + 1}: attempts must be 0 or greater.`)
+    }
+    if (!Number.isFinite(makes) || makes < 0) {
+      throw new Error(`Round ${index + 1}: makes must be 0 or greater.`)
+    }
+    if (makes > attempts) {
+      throw new Error(`Round ${index + 1}: makes cannot be greater than attempts.`)
+    }
+
+    return {
+      round_index: index + 1,
+      zone: round.zone,
+      range: round.range,
+      attempts,
+      makes,
+    }
+  })
+
+  if (validRounds.length === 0) {
+    throw new Error('Add at least one round before saving.')
+  }
+
+  return validRounds
+}
+
 export function getEmptyDashboardStats(weeklyShotGoal = 500): DashboardStats {
   const today = new Date()
   const weekStart = startOfWeek(today)
@@ -242,36 +276,7 @@ export async function getUserSessions(userId: string): Promise<SessionWithRounds
 
 export async function createSessionWithRounds(input: CreateSessionInput) {
   const db = getFirebaseDb()
-
-  const validRounds = input.rounds.map((round, index) => {
-    const attempts = Number(round.attempts)
-    const makes = Number(round.makes)
-
-    if (!round.zone || !round.range) {
-      throw new Error(`Round ${index + 1}: choose a zone and range.`)
-    }
-    if (!Number.isFinite(attempts) || attempts < 0) {
-      throw new Error(`Round ${index + 1}: attempts must be 0 or greater.`)
-    }
-    if (!Number.isFinite(makes) || makes < 0) {
-      throw new Error(`Round ${index + 1}: makes must be 0 or greater.`)
-    }
-    if (makes > attempts) {
-      throw new Error(`Round ${index + 1}: makes cannot be greater than attempts.`)
-    }
-
-    return {
-      round_index: index + 1,
-      zone: round.zone,
-      range: round.range,
-      attempts,
-      makes,
-    }
-  })
-
-  if (validRounds.length === 0) {
-    throw new Error('Add at least one round before saving.')
-  }
+  const validRounds = validateRounds(input)
 
   const total_attempts = validRounds.reduce((sum, round) => sum + round.attempts, 0)
   const total_makes = validRounds.reduce((sum, round) => sum + round.makes, 0)
@@ -304,7 +309,57 @@ export async function createSessionWithRounds(input: CreateSessionInput) {
   return { id: sessionRef.id }
 }
 
-function aggregateDashboardStats(sessions: SessionWithRounds[], weeklyShotGoal: number): DashboardStats {
+export async function updateSessionWithRounds(sessionId: string, input: CreateSessionInput) {
+  const db = getFirebaseDb()
+  const validRounds = validateRounds(input)
+  const total_attempts = validRounds.reduce((sum, round) => sum + round.attempts, 0)
+  const total_makes = validRounds.reduce((sum, round) => sum + round.makes, 0)
+  const sessionRef = doc(db, 'sessions', sessionId)
+  const existingRounds = await getDocs(query(collection(db, 'rounds'), where('session_id', '==', sessionId)))
+  const batch = writeBatch(db)
+
+  batch.update(sessionRef, {
+    user_id: input.userId,
+    session_date: input.sessionDate ?? toDateKey(new Date()),
+    training_type: input.trainingType,
+    notes: input.notes ?? null,
+    total_attempts,
+    total_makes,
+    accuracy: accuracy(total_makes, total_attempts),
+    verification_status: 'self_logged',
+    updated_at: serverTimestamp(),
+  })
+
+  existingRounds.forEach((roundDoc) => {
+    batch.delete(roundDoc.ref)
+  })
+
+  for (const round of validRounds) {
+    batch.set(doc(collection(db, 'rounds')), {
+      ...round,
+      user_id: input.userId,
+      session_id: sessionId,
+      created_at: serverTimestamp(),
+    })
+  }
+
+  await batch.commit()
+  return { id: sessionId }
+}
+
+export async function deleteSessionWithRounds(session: SessionWithRounds) {
+  const db = getFirebaseDb()
+  const batch = writeBatch(db)
+
+  batch.delete(doc(db, 'sessions', session.id))
+  for (const round of session.rounds) {
+    batch.delete(doc(db, 'rounds', round.id))
+  }
+
+  await batch.commit()
+}
+
+export function aggregateDashboardStats(sessions: SessionWithRounds[], weeklyShotGoal: number): DashboardStats {
   const stats = getEmptyDashboardStats(weeklyShotGoal)
   if (sessions.length === 0) return stats
 
@@ -439,5 +494,12 @@ export async function getDashboardStats(userId: string): Promise<DashboardStats>
   const profileDoc = await getDoc(doc(db, 'profiles', userId))
   const weeklyShotGoal = profileDoc.exists() ? mapProfile(profileDoc.id, profileDoc.data()).weekly_shot_goal : 500
   const sessions = await getUserSessions(userId)
+  return aggregateDashboardStats(sessions, weeklyShotGoal)
+}
+
+export async function getDashboardStatsFromSessions(userId: string, sessions: SessionWithRounds[]): Promise<DashboardStats> {
+  const db = getFirebaseDb()
+  const profileDoc = await getDoc(doc(db, 'profiles', userId))
+  const weeklyShotGoal = profileDoc.exists() ? mapProfile(profileDoc.id, profileDoc.data()).weekly_shot_goal : 500
   return aggregateDashboardStats(sessions, weeklyShotGoal)
 }

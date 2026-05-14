@@ -1,13 +1,14 @@
 'use client'
 
-import { ClipboardList, BarChart3, Brain, User } from 'lucide-react'
+import { ClipboardList, BarChart3, Home, Trophy, User } from 'lucide-react'
 
-export type Tab = 'log' | 'analytics' | 'insights' | 'profile'
+export type Tab = 'dashboard' | 'log' | 'history' | 'analytics' | 'profile'
 
 const tabs: { id: Tab; label: string; icon: typeof ClipboardList }[] = [
+  { id: 'dashboard', label: 'Home', icon: Home },
   { id: 'log', label: 'Log', icon: ClipboardList },
+  { id: 'history', label: 'Activities', icon: Trophy },
   { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-  { id: 'insights', label: 'Insights', icon: Brain },
   { id: 'profile', label: 'Profile', icon: User },
 ]
 
@@ -34,7 +35,7 @@ export function BottomNav({
               aria-selected={isActive}
               aria-label={label}
               onClick={() => onTabChange(id)}
-              className={`flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-lg transition-colors ${
+              className={`flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-lg transition-colors ${
                 isActive
                   ? 'text-primary'
                   : 'text-muted-foreground hover:text-foreground'
