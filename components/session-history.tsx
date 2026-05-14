@@ -18,6 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Badge } from '@/components/ui/badge'
 import { ZONES } from '@/lib/data'
 import { deleteSessionWithRounds } from '@/lib/sessions'
 import type { Round, SessionWithRounds } from '@/lib/types'
@@ -29,6 +30,16 @@ function formatLongDate(value: string) {
     day: 'numeric',
     year: 'numeric',
   })
+}
+
+function getSessionRanges(rounds: Round[]) {
+  const ranges = Array.from(new Set(rounds.map((round) => String(round.range)).filter(Boolean)))
+  return ranges.length > 0 ? ranges : ['3PT']
+}
+
+function formatSessionRanges(rounds: Round[]) {
+  const ranges = getSessionRanges(rounds)
+  return ranges.length === 1 ? ranges[0] : 'Mixed'
 }
 
 function groupSessionRounds(rounds: Round[]) {
@@ -60,6 +71,7 @@ function SessionRow({
   onOpen: () => void
 }) {
   const roundCount = groupSessionRounds(session.rounds).length
+  const rangeLabel = formatSessionRanges(session.rounds)
 
   return (
     <button
@@ -68,7 +80,10 @@ function SessionRow({
     >
       <div className="flex items-start justify-between gap-3 mb-3">
         <div>
-          <h2 className="text-sm font-bold text-foreground">{session.training_type}</h2>
+          <div className="mb-1 flex flex-wrap items-center gap-2">
+            <h2 className="text-sm font-bold text-foreground">{session.training_type}</h2>
+            <Badge variant="analytics">{rangeLabel}</Badge>
+          </div>
           <p className="text-xs text-muted-foreground">{formatLongDate(session.session_date)}</p>
         </div>
         <div className="flex items-center gap-2">
@@ -104,9 +119,16 @@ function SessionDetail({
   onDelete: () => void
 }) {
   const groupedRounds = groupSessionRounds(session.rounds)
+  const ranges = getSessionRanges(session.rounds)
 
   return (
     <div className="px-4 pb-6 overflow-y-auto">
+      <div className="mb-4 flex flex-wrap gap-2">
+        {ranges.map((range) => (
+          <Badge key={range} variant="analytics">{range}</Badge>
+        ))}
+      </div>
+
       <div className="grid grid-cols-3 gap-2 text-center mb-4">
         <div className="bg-secondary rounded-lg py-3">
           <p className="text-lg font-bold font-mono text-foreground">{session.total_attempts}</p>
