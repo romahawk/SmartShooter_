@@ -36,16 +36,19 @@ export function Profile({
   user,
   profile,
   stats,
+  themeMode,
+  onThemeModeChange,
   onProfileUpdated,
   onSignedOut,
 }: {
   user: FirebaseUser
   profile: UserProfile | null
   stats: DashboardStats
+  themeMode: 'dark' | 'light'
+  onThemeModeChange: (mode: 'dark' | 'light') => void
   onProfileUpdated: () => Promise<void>
   onSignedOut: () => void
 }) {
-  const [darkMode, setDarkMode] = useState(true)
   const [isSigningOut, setIsSigningOut] = useState(false)
   const [isEditingGoal, setIsEditingGoal] = useState(false)
   const [isSavingGoal, setIsSavingGoal] = useState(false)
@@ -221,11 +224,11 @@ export function Profile({
 
           <SettingsRow label="Appearance">
             <button
-              onClick={() => setDarkMode(!darkMode)}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-secondary text-sm"
-              aria-label="Toggle dark mode"
+              onClick={() => onThemeModeChange(themeMode === 'dark' ? 'light' : 'dark')}
+              className="flex items-center gap-2 rounded-lg bg-secondary px-3 py-1.5 text-sm"
+              aria-label="Toggle appearance"
             >
-              {darkMode ? (
+              {themeMode === 'dark' ? (
                 <>
                   <Moon className="w-3.5 h-3.5 text-primary" />
                   <span className="text-xs text-foreground">Dark</span>

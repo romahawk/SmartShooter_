@@ -12,9 +12,11 @@ import { ensureProfile, getCurrentUser, getDashboardStatsFromSessions, getUserSe
 import type { DashboardStats, Profile as UserProfile, SessionWithRounds } from '@/lib/types'
 
 type LoadState = 'loading' | 'ready' | 'error'
+type ThemeMode = 'dark' | 'light'
 
 export default function SmartShooterApp() {
   const [activeTab, setActiveTab] = useState<Tab>('dashboard')
+  const [themeMode, setThemeMode] = useState<ThemeMode>('dark')
   const [loadState, setLoadState] = useState<LoadState>('loading')
   const [error, setError] = useState('')
   const [user, setUser] = useState<User | null>(null)
@@ -55,6 +57,19 @@ export default function SmartShooterApp() {
   useEffect(() => {
     refreshData()
   }, [refreshData])
+
+  useEffect(() => {
+    const savedTheme = window.localStorage.getItem('smartshooter-theme')
+    const nextTheme = savedTheme === 'light' ? 'light' : 'dark'
+    setThemeMode(nextTheme)
+  }, [])
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = themeMode
+    document.documentElement.classList.toggle('dark', themeMode === 'dark')
+    document.documentElement.style.colorScheme = themeMode
+    window.localStorage.setItem('smartshooter-theme', themeMode)
+  }, [themeMode])
 
   return (
     <div className="min-h-screen bg-background mx-auto relative max-w-md md:max-w-3xl lg:max-w-4xl">
@@ -123,6 +138,8 @@ export default function SmartShooterApp() {
                 user={user}
                 profile={profile}
                 stats={stats}
+                themeMode={themeMode}
+                onThemeModeChange={setThemeMode}
                 onProfileUpdated={refreshData}
                 onSignedOut={() => (window.location.href = '/login')}
               />

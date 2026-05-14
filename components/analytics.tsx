@@ -144,12 +144,12 @@ function CourtHeatmap({ zoneDataByRange }: { zoneDataByRange: DashboardStats['zo
       </div>
 
       {/* Court with image background and badge overlays */}
-      <div className="relative w-full rounded-xl bg-black/20 p-2 ring-1 ring-white/[0.04]" aria-label={`Court heatmap - ${selectedRange}`}>
-        {/* Court image - inverted to white-on-dark */}
+      <div className="relative w-full rounded-xl bg-secondary/60 p-2 ring-1 ring-border" aria-label={`Court heatmap - ${selectedRange}`}>
+        {/* Court image adapts through blend/inversion in CSS theme layers */}
         <img
           src="/courts/court.png"
           alt="Basketball half-court"
-          className="w-full h-auto block invert opacity-80"
+          className="court-lines w-full h-auto block opacity-80"
           draggable={false}
         />
 
@@ -173,7 +173,7 @@ function CourtHeatmap({ zoneDataByRange }: { zoneDataByRange: DashboardStats['zo
                 style={{
                   backgroundColor: hasAttempts ? color : 'rgba(28, 28, 28, 0.86)',
                   borderColor: hasAttempts ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.12)',
-                  color: hasAttempts ? '#111111' : '#737373',
+                  color: hasAttempts ? 'var(--primary-foreground)' : 'var(--text-disabled)',
                 }}
               >
                 {hasAttempts ? `${zone.accuracy}%` : '--'}
@@ -304,7 +304,7 @@ function ActivityCalendar({ activityCalendar }: { activityCalendar: ActivityDayT
               key={i}
               x={labelWidth + m.weekIdx * (cellSize + cellGap)}
               y={10}
-              fill="#737373"
+              fill="var(--text-disabled)"
               fontSize={9}
               fontFamily="sans-serif"
             >
@@ -528,13 +528,13 @@ export function Analytics({
                 dataKey="week"
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: '#737373', fontSize: 10 }}
+                tick={{ fill: 'var(--text-disabled)', fontSize: 10 }}
               />
               <YAxis
                 domain={[0, 100]}
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: '#737373', fontSize: 10 }}
+                tick={{ fill: 'var(--text-disabled)', fontSize: 10 }}
                 width={30}
               />
               <Tooltip content={<CustomTooltip />} />
@@ -544,7 +544,7 @@ export function Analytics({
                 stroke="#e8691c"
                 strokeWidth={2}
                 dot={{ fill: '#e8691c', r: 3, strokeWidth: 0 }}
-                activeDot={{ fill: '#e8691c', r: 5, strokeWidth: 2, stroke: '#0a0a0a' }}
+                activeDot={{ fill: 'var(--primary)', r: 5, strokeWidth: 2, stroke: 'var(--background)' }}
               />
             </LineChart>
           </ResponsiveContainer>
@@ -602,7 +602,7 @@ export function Analytics({
                 domain={[0, 100]}
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: '#737373', fontSize: 10 }}
+                tick={{ fill: 'var(--text-disabled)', fontSize: 10 }}
               />
               <YAxis
                 dataKey="type"
@@ -641,7 +641,7 @@ export function Analytics({
                 dataKey="day"
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: '#737373', fontSize: 10 }}
+                tick={{ fill: 'var(--text-disabled)', fontSize: 10 }}
               />
               <Tooltip
                 cursor={{ fill: 'rgba(255,255,255,0.03)' }}
