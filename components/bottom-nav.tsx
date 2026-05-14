@@ -25,7 +25,7 @@ export function BottomNav({
   return (
     <>
       <nav
-        className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-card/95 shadow-card backdrop-blur-md md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-50 border-t border-border-strong bg-card/95 shadow-card backdrop-blur-md md:hidden"
         role="tablist"
         aria-label="Main navigation"
       >
@@ -80,7 +80,7 @@ export function BottomNav({
       </nav>
 
       <nav
-        className="fixed left-[calc(50%-28rem)] top-1/2 z-40 hidden -translate-y-1/2 rounded-2xl border border-border bg-card/90 p-2 shadow-card backdrop-blur-md md:block"
+        className="premium-card fixed left-[calc(50%-28rem)] top-1/2 z-40 hidden -translate-y-1/2 rounded-2xl border p-2 backdrop-blur-md md:block"
         role="tablist"
         aria-label="Desktop navigation"
       >

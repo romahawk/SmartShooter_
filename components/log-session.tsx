@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useState } from 'react'
-import { Copy, Plus, Trash2, Target } from 'lucide-react'
+import { CheckCircle2, Copy, Plus, RotateCcw, Trash2, Target } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SectionHeader } from '@/components/ui/section-header'
@@ -25,6 +25,15 @@ interface SequenceRound {
   direction: Direction
   range: Range
   spots: RoundSpot[]
+}
+
+interface SavedSummary {
+  trainingType: TrainingType
+  range: Range
+  attempts: number
+  makes: number
+  accuracy: string
+  rounds: number
 }
 
 const DEFAULT_RANGE: Range = '3PT'
@@ -200,10 +209,13 @@ function RoundCard({
   const hasInvalidSpot = round.spots.some((spot) => spot.makes > spot.attempts || spot.makes < 0 || spot.attempts < 0)
 
   return (
-    <div className={`bg-card rounded-card p-4 border shadow-card ${hasInvalidSpot ? 'border-destructive/60' : 'border-border'}`}>
+    <div className={`premium-card premium-card-hover rounded-card p-4 border ${hasInvalidSpot ? 'border-destructive/60' : ''}`}>
       <div className="flex items-start justify-between gap-3 mb-4">
         <div>
-          <Badge variant="outline">Round {round.id}</Badge>
+          <div className="mb-1 flex flex-wrap items-center gap-2">
+            <Badge variant="outline">Round {round.id}</Badge>
+            <Badge variant="analytics">{round.range}</Badge>
+          </div>
           <p className="text-xs text-muted-foreground mt-1">
             {totals.makes}/{totals.attempts} across 5 spots
           </p>
@@ -262,13 +274,18 @@ function RoundCard({
       </div>
 
       <div className="flex flex-col gap-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_5.25rem_5.25rem] gap-2 px-1 text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
+          <span>Spot</span>
+          <span className="text-center">Makes</span>
+          <span className="text-center">Attempts</span>
+        </div>
         {getOrderedSpots(round).map((spot) => {
           const isInvalid = spot.makes > spot.attempts
 
           return (
             <div
               key={spot.code}
-              className={`rounded-xl border bg-secondary/70 p-3 ${isInvalid ? 'border-destructive/60' : 'border-transparent'}`}
+              className={`rounded-xl border bg-secondary/70 p-3 shadow-[inset_0_1px_0_rgb(255_255_255_/_0.03)] ${isInvalid ? 'border-destructive/60' : 'border-transparent'}`}
             >
               <div className="grid grid-cols-[minmax(0,1fr)_5.25rem_5.25rem] items-center gap-2">
                 <div className="min-w-0">
@@ -276,9 +293,7 @@ function RoundCard({
                   <p className="truncate text-[10px] text-muted-foreground">{spot.label}</p>
                 </div>
                 <label className="block">
-                  <span className="mb-1 block text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
-                    Makes
-                  </span>
+                  <span className="sr-only">Makes for {spot.label}</span>
                   <input
                     type="number"
                     min={0}
@@ -290,9 +305,7 @@ function RoundCard({
                   />
                 </label>
                 <div>
-                  <span className="mb-1 block text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
-                    Attempts
-                  </span>
+                  <span className="sr-only">Attempts for {spot.label}</span>
                   <div className="w-full rounded-lg border border-border bg-background px-2 py-2 text-center font-mono text-xl font-bold text-muted-foreground">
                     {spot.attempts}
                   </div>
@@ -306,7 +319,7 @@ function RoundCard({
         })}
       </div>
 
-      <div className="mt-4 rounded-xl bg-secondary/60 p-3">
+      <div className="mt-4 rounded-xl border border-border bg-secondary/60 p-3">
         <div className="flex items-center justify-between gap-3">
           <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Round Result</span>
           <span className="font-mono text-sm font-bold text-foreground">
@@ -329,7 +342,7 @@ function ShotsPerSpotSelector({
   onChange: (value: number) => void
 }) {
   return (
-    <div className="rounded-card border border-border bg-card p-4 shadow-card">
+    <div className="premium-card rounded-card border p-4">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
           <p className="text-sm font-bold text-foreground">Shots per spot</p>
@@ -376,7 +389,7 @@ function RangeSelector({
   onChange: (range: Range) => void
 }) {
   return (
-    <div className="rounded-card border border-border bg-card p-4 shadow-card">
+    <div className="premium-card rounded-card border p-4">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
           <p className="text-sm font-bold text-foreground">Range Type</p>
@@ -403,6 +416,54 @@ function RangeSelector({
   )
 }
 
+function SessionSavedReward({
+  summary,
+  onLogAnother,
+}: {
+  summary: SavedSummary
+  onLogAnother: () => void
+}) {
+  return (
+    <div className="flex min-h-[70vh] flex-col justify-center px-5 pb-24 pt-8">
+      <div className="hero-surface rounded-[1.5rem] border p-5 text-center">
+        <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-primary/15 text-primary">
+          <CheckCircle2 className="size-8" />
+        </div>
+        <p className="text-[10px] font-bold uppercase tracking-widest text-primary">Session Saved</p>
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-foreground">Nice work.</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {summary.trainingType} logged across {summary.rounds} {summary.rounds === 1 ? 'round' : 'rounds'}.
+        </p>
+
+        <div className="my-5 grid grid-cols-3 gap-2">
+          <div className="rounded-xl bg-secondary py-3">
+            <p className="font-mono text-xl font-bold text-foreground">{summary.attempts}</p>
+            <p className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">Shots</p>
+          </div>
+          <div className="rounded-xl bg-secondary py-3">
+            <p className="font-mono text-xl font-bold text-foreground">{summary.makes}</p>
+            <p className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">Makes</p>
+          </div>
+          <div className="rounded-xl bg-secondary py-3">
+            <p className="font-mono text-xl font-bold text-primary">{summary.accuracy}%</p>
+            <p className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">Accuracy</p>
+          </div>
+        </div>
+
+        <div className="mb-5 flex items-center justify-center gap-2">
+          <Badge variant="analytics">{summary.range}</Badge>
+          <Badge variant="outline">{summary.rounds} rounds</Badge>
+        </div>
+
+        <Button onClick={onLogAnother} size="lg" className="w-full">
+          <RotateCcw className="size-4" />
+          Log Another Session
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 export function LogSession({
   userId,
   onSessionSaved,
@@ -423,6 +484,7 @@ export function LogSession({
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [savedSummary, setSavedSummary] = useState<SavedSummary | null>(null)
 
   const addRound = useCallback(() => {
     setRounds((prev) => [
@@ -509,6 +571,7 @@ export function LogSession({
         return
       }
 
+      const savedTotals = calculateSessionTotals(rounds)
       const input = {
         userId,
         trainingType,
@@ -533,6 +596,14 @@ export function LogSession({
 
       setSuccess(isEditing ? 'Session updated. Your stats are refreshed.' : 'Session saved. Your progress is updated.')
       if (!isEditing) {
+        setSavedSummary({
+          trainingType,
+          range: sessionRange,
+          attempts: savedTotals.attempts,
+          makes: savedTotals.makes,
+          accuracy: savedTotals.accuracy,
+          rounds: rounds.length,
+        })
         setRounds([createDefaultRound(1, shotsPerSpot, sessionRange)])
         setSessionDate(getTodayDateKey())
       }
@@ -551,6 +622,10 @@ export function LogSession({
     rounds.length > 0 &&
     rounds.some((round) => round.spots.some((spot) => spot.attempts > 0)) &&
     rounds.every((round) => round.spots.every((spot) => spot.makes >= 0 && spot.attempts >= 0 && spot.makes <= spot.attempts))
+
+  if (savedSummary && !isEditing) {
+    return <SessionSavedReward summary={savedSummary} onLogAnother={() => setSavedSummary(null)} />
+  }
 
   return (
     <div className="flex flex-col pb-32">
@@ -574,7 +649,7 @@ export function LogSession({
         <div className="flex flex-col gap-3">
           <TrainingTypeSelector selected={trainingType} onChange={setTrainingType} />
           <RangeSelector selected={sessionRange} onChange={updateSessionRange} />
-          <label className="block rounded-card border border-border bg-card p-4 shadow-card">
+          <label className="premium-card block rounded-card border p-4">
             <span className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
               Session Date
             </span>
@@ -592,7 +667,7 @@ export function LogSession({
         <SectionHeader
           eyebrow="Step 2"
           title="Rounds"
-          description="Log one full round across all 5 spots. Choose direction, then enter made shots for each zone."
+          description={`One round is all 5 spots. Enter makes only; attempts are locked at ${shotsPerSpot} per spot.`}
           action={<Badge variant="analytics">{rounds.length} rounds</Badge>}
         />
       </div>
@@ -623,7 +698,7 @@ export function LogSession({
       </div>
 
       <div className="px-5 mb-6">
-        <div className="bg-card rounded-card p-4 border border-border shadow-card">
+        <div className="premium-card rounded-card p-4 border">
           <SectionHeader
             eyebrow="Step 3"
             title="Review & Save"

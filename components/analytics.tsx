@@ -113,7 +113,7 @@ function CourtHeatmap({ zoneDataByRange }: { zoneDataByRange: DashboardStats['zo
   const rangeAttempts = zoneData.reduce((sum, zone) => sum + zone.attempts, 0)
 
   return (
-    <div className="bg-card rounded-card p-4 border border-border shadow-card">
+    <div className="court-surface rounded-card p-4 border">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
           <h3 className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
@@ -144,7 +144,7 @@ function CourtHeatmap({ zoneDataByRange }: { zoneDataByRange: DashboardStats['zo
       </div>
 
       {/* Court with image background and badge overlays */}
-      <div className="relative w-full" aria-label={`Court heatmap - ${selectedRange}`}>
+      <div className="relative w-full rounded-xl bg-black/20 p-2 ring-1 ring-white/[0.04]" aria-label={`Court heatmap - ${selectedRange}`}>
         {/* Court image - inverted to white-on-dark */}
         <img
           src="/courts/court.png"
@@ -281,7 +281,7 @@ function ActivityCalendar({ activityCalendar }: { activityCalendar: ActivityDayT
   const totalSessions = activityCalendar.filter((d) => d.shots > 0).length
 
   return (
-    <div className="bg-card rounded-card p-4 border border-border shadow-card">
+    <div className="premium-card rounded-card p-4 border">
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
           Training Activity
@@ -394,15 +394,15 @@ function InsightCards({ stats }: { stats: DashboardStats }) {
 
   return (
     <div className="grid gap-3 sm:grid-cols-3">
-      <div className="rounded-card border border-border bg-card p-4 shadow-card">
+      <div className="premium-card premium-card-hover rounded-card border p-4">
         <div className="mb-2 flex items-center gap-2 text-success">
           <Target className="size-4" />
-          <span className="text-[10px] font-bold uppercase tracking-widest">Best Zone</span>
+          <span className="text-[10px] font-bold uppercase tracking-widest">Hot Zone</span>
         </div>
         <p className="text-sm font-bold text-foreground">{bestZone}</p>
         <p className="mt-1 text-xs text-muted-foreground">Lean into what is working.</p>
       </div>
-      <div className="rounded-card border border-border bg-card p-4 shadow-card">
+      <div className="premium-card premium-card-hover rounded-card border p-4">
         <div className="mb-2 flex items-center gap-2 text-warning">
           <Crosshair className="size-4" />
           <span className="text-[10px] font-bold uppercase tracking-widest">Focus Zone</span>
@@ -410,7 +410,7 @@ function InsightCards({ stats }: { stats: DashboardStats }) {
         <p className="text-sm font-bold text-foreground">{weakestZone}</p>
         <p className="mt-1 text-xs text-muted-foreground">Good next target for reps.</p>
       </div>
-      <div className="rounded-card border border-border bg-card p-4 shadow-card">
+      <div className="premium-card premium-card-hover rounded-card border p-4">
         <div className="mb-2 flex items-center gap-2 text-primary">
           <Flame className="size-4" />
           <span className="text-[10px] font-bold uppercase tracking-widest">Volume</span>
@@ -446,9 +446,9 @@ export function Analytics({
       <div className="px-5 pt-4 pb-5">
         <div className="flex items-center gap-2 mb-1">
           <BarChart3 className="w-5 h-5 text-primary" />
-          <h1 className="text-xl font-bold tracking-tight text-foreground">Analytics</h1>
+          <h1 className="text-xl font-bold tracking-tight text-foreground">Progress</h1>
         </div>
-        <p className="text-xs text-muted-foreground">Your shooting performance data</p>
+        <p className="text-xs text-muted-foreground">Heatmap, trends, and shooting feedback</p>
         <div className="mt-4 grid grid-cols-3 gap-2 rounded-card bg-secondary p-1">
           {TIME_FILTERS.map((filter) => (
             <Button
@@ -499,6 +499,11 @@ export function Analytics({
         </div>
       )}
 
+      {/* Zone Heatmap */}
+      <div className="px-5 mb-5">
+        <CourtHeatmap zoneDataByRange={filteredStats.zoneStatsByRange} />
+      </div>
+
       {/* Activity Calendar */}
       <div className="px-5 mb-5">
         <ActivityCalendar activityCalendar={filteredStats.activityCalendar} />
@@ -506,7 +511,7 @@ export function Analytics({
 
       {/* Trend Chart */}
       <div className="px-5 mb-5">
-        <div className="bg-card rounded-xl p-4 border border-border">
+        <div className="premium-card rounded-card p-4 border">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
               Accuracy Trend
@@ -546,14 +551,9 @@ export function Analytics({
         </div>
       </div>
 
-      {/* Zone Heatmap */}
-      <div className="px-5 mb-5">
-        <CourtHeatmap zoneDataByRange={filteredStats.zoneStatsByRange} />
-      </div>
-
       {/* Performance by Range */}
       <div className="px-5 mb-5">
-        <div className="bg-card rounded-xl p-4 border border-border">
+        <div className="premium-card rounded-card p-4 border">
           <h3 className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-4">
             By Range
           </h3>
@@ -590,7 +590,7 @@ export function Analytics({
 
       {/* Performance by Training Type */}
       <div className="px-5 mb-5">
-        <div className="bg-card rounded-xl p-4 border border-border">
+        <div className="premium-card rounded-card p-4 border">
           <h3 className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-4">
             By Training Type
           </h3>
@@ -631,7 +631,7 @@ export function Analytics({
 
       {/* Weekly Volume */}
       <div className="px-5 mb-5">
-        <div className="bg-card rounded-xl p-4 border border-border">
+        <div className="premium-card rounded-card p-4 border">
           <h3 className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-4">
             Daily Volume
           </h3>

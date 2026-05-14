@@ -1,15 +1,17 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { User as FirebaseUser } from 'firebase/auth'
 import { User, Settings, Moon, Sun, ChevronRight, Flame, Calendar, Target, LogOut } from 'lucide-react'
 import { signOut as firebaseSignOut } from 'firebase/auth'
 import { getFirebaseAuth } from '@/lib/firebase/client'
+import { updateWeeklyShotGoal } from '@/lib/sessions'
+import { Button } from '@/components/ui/button'
 import type { DashboardStats, Profile as UserProfile } from '@/lib/types'
 
 function StatBlock({ icon, label, value }: { icon: React.ReactNode; label: string; value: string | number }) {
   return (
-    <div className="bg-card rounded-xl p-4 border border-border flex items-center gap-3">
+    <div className="premium-card rounded-xl p-4 border flex items-center gap-3">
       <div className="w-10 h-10 rounded-lg bg-secondary flex items-center justify-center text-primary">
         {icon}
       </div>
@@ -34,15 +36,21 @@ export function Profile({
   user,
   profile,
   stats,
+  onProfileUpdated,
   onSignedOut,
 }: {
   user: FirebaseUser
   profile: UserProfile | null
   stats: DashboardStats
+  onProfileUpdated: () => Promise<void>
   onSignedOut: () => void
 }) {
   const [darkMode, setDarkMode] = useState(true)
   const [isSigningOut, setIsSigningOut] = useState(false)
+  const [isEditingGoal, setIsEditingGoal] = useState(false)
+  const [isSavingGoal, setIsSavingGoal] = useState(false)
+  const [goalInput, setGoalInput] = useState(String(stats.weeklyShotGoal))
+  const [goalMessage, setGoalMessage] = useState('')
   const [error, setError] = useState('')
   const goalProgress = stats.weeklyProgress
   const displayName = profile?.full_name || user.email?.split('@')[0] || 'SmartShooter Athlete'
@@ -55,6 +63,35 @@ export function Profile({
   const memberSince = profile?.created_at
     ? new Date(profile.created_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
     : 'Today'
+
+  useEffect(() => {
+    if (!isEditingGoal) {
+      setGoalInput(String(stats.weeklyShotGoal))
+    }
+  }, [isEditingGoal, stats.weeklyShotGoal])
+
+  async function saveWeeklyGoal() {
+    const nextGoal = Number.parseInt(goalInput, 10)
+    setError('')
+    setGoalMessage('')
+
+    if (!Number.isFinite(nextGoal) || nextGoal < 1) {
+      setError('Enter a weekly shot goal of at least 1 shot.')
+      return
+    }
+
+    setIsSavingGoal(true)
+    try {
+      await updateWeeklyShotGoal(user.uid, nextGoal)
+      setGoalMessage('Weekly goal updated.')
+      setIsEditingGoal(false)
+      await onProfileUpdated()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update weekly goal.')
+    } finally {
+      setIsSavingGoal(false)
+    }
+  }
 
   async function signOut() {
     setIsSigningOut(true)
@@ -82,7 +119,7 @@ export function Profile({
 
       {/* Avatar & Info */}
       <div className="px-5 mb-6">
-        <div className="bg-card rounded-xl p-5 border border-border flex items-center gap-4">
+        <div className="hero-surface rounded-xl p-5 border flex items-center gap-4">
           <div className="w-16 h-16 rounded-full bg-secondary flex items-center justify-center border-2 border-primary/30">
             <span className="text-xl font-bold text-primary">{initials}</span>
           </div>
@@ -96,7 +133,7 @@ export function Profile({
 
       {/* Weekly Goal Progress */}
       <div className="px-5 mb-5">
-        <div className="bg-card rounded-xl p-4 border border-border">
+        <div className="premium-card rounded-xl p-4 border">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
               Weekly Goal
@@ -107,13 +144,63 @@ export function Profile({
           </div>
           <div className="w-full h-2.5 bg-secondary rounded-full overflow-hidden">
             <div
-              className="h-full bg-primary rounded-full transition-all duration-500"
+              className="h-full bg-primary rounded-full shadow-primary-glow transition-all duration-500"
               style={{ width: `${goalProgress}%` }}
             />
           </div>
           <p className="text-xs text-primary font-semibold mt-2">
             {goalProgress >= 100 ? 'Goal exceeded' : `${Math.max(stats.weeklyShotGoal - stats.currentWeekShots, 0)} shots remaining`}
           </p>
+        </div>
+      </div>
+
+      <div className="px-5 mb-5">
+        <div className="premium-card rounded-xl p-4 border">
+          <div className="mb-3 flex items-start justify-between gap-3">
+            <div>
+              <h3 className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+                Weekly Shot Goal
+              </h3>
+              <p className="mt-1 text-sm text-foreground">{stats.weeklyShotGoal} shots / week</p>
+            </div>
+            {!isEditingGoal && (
+              <Button variant="secondary" size="sm" onClick={() => setIsEditingGoal(true)}>
+                Edit
+              </Button>
+            )}
+          </div>
+
+          {isEditingGoal && (
+            <div className="flex flex-col gap-3">
+              <label className="block">
+                <span className="sr-only">Weekly shot goal</span>
+                <input
+                  type="number"
+                  min={1}
+                  value={goalInput}
+                  onChange={(event) => setGoalInput(event.target.value)}
+                  className="w-full rounded-xl border border-border bg-secondary px-3 py-3 text-center font-mono text-xl font-bold text-foreground focus:border-primary focus:outline-none"
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setGoalInput(String(stats.weeklyShotGoal))
+                    setIsEditingGoal(false)
+                  }}
+                  disabled={isSavingGoal}
+                >
+                  Cancel
+                </Button>
+                <Button onClick={saveWeeklyGoal} disabled={isSavingGoal}>
+                  {isSavingGoal ? 'Saving...' : 'Save Goal'}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {goalMessage && <p className="mt-3 text-sm font-semibold text-success">{goalMessage}</p>}
         </div>
       </div>
 
@@ -127,7 +214,7 @@ export function Profile({
 
       {/* Settings */}
       <div className="px-5">
-        <div className="bg-card rounded-xl px-4 border border-border">
+        <div className="premium-card rounded-xl px-4 border">
           <h3 className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground pt-4 pb-2">
             Settings
           </h3>
