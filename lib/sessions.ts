@@ -146,7 +146,7 @@ function validateRounds(input: CreateSessionInput) {
     }
 
     return {
-      round_index: index + 1,
+      round_index: round.roundIndex ?? index + 1,
       zone: round.zone,
       range: round.range,
       attempts,

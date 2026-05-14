@@ -101,6 +101,7 @@ export interface DashboardStats {
 }
 
 export interface CreateSessionRoundInput {
+  roundIndex?: number
   zone: string
   range: string
   attempts: number

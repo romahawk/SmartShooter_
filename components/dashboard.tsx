@@ -20,6 +20,10 @@ function formatSessionLabel(session: SessionWithRounds | undefined) {
   return `${session.accuracy}%`
 }
 
+function getRoundCount(session: SessionWithRounds) {
+  return new Set(session.rounds.map((round) => round.round_index || 1)).size
+}
+
 function RecentActivity({ sessions }: { sessions: SessionWithRounds[] }) {
   const recent = sessions.slice(0, 3)
 
@@ -63,7 +67,7 @@ function RecentActivity({ sessions }: { sessions: SessionWithRounds[] }) {
                   <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Makes</p>
                 </div>
                 <div className="bg-secondary rounded-lg py-2">
-                  <p className="text-sm font-bold font-mono text-foreground">{session.rounds.length}</p>
+                  <p className="text-sm font-bold font-mono text-foreground">{getRoundCount(session)}</p>
                   <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Rounds</p>
                 </div>
               </div>
