@@ -57,7 +57,7 @@ export default function SmartShooterApp() {
   }, [refreshData])
 
   return (
-    <div className="min-h-screen bg-background max-w-md mx-auto relative">
+    <div className="min-h-screen bg-background mx-auto relative max-w-md md:max-w-3xl lg:max-w-4xl">
       <div className="h-[env(safe-area-inset-top)]" />
 
       {loadState === 'loading' && (
@@ -102,7 +102,7 @@ export default function SmartShooterApp() {
 
       {loadState === 'ready' && user && stats && (
         <>
-          <main role="tabpanel">
+          <main role="tabpanel" className="md:px-6 lg:px-8">
             {activeTab === 'dashboard' && (
               <Dashboard
                 profile={profile}
