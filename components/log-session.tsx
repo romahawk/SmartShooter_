@@ -143,6 +143,15 @@ function parseShotValue(value: string) {
   return Number.isFinite(parsed) ? Math.max(parsed, 0) : 0
 }
 
+function getTodayDateKey() {
+  const today = new Date()
+  const year = today.getFullYear()
+  const month = String(today.getMonth() + 1).padStart(2, '0')
+  const day = String(today.getDate()).padStart(2, '0')
+
+  return `${year}-${month}-${day}`
+}
+
 function validateRoundInput(rounds: SequenceRound[]) {
   if (rounds.length === 0) return 'Add at least one round before saving.'
 
@@ -368,6 +377,7 @@ export function LogSession({
   const isEditing = Boolean(session)
   const [shotsPerSpot, setShotsPerSpot] = useState(() => getInitialShotsPerSpot(session))
   const [trainingType, setTrainingType] = useState<TrainingType>((session?.training_type as TrainingType) ?? 'Spot Shooting')
+  const [sessionDate, setSessionDate] = useState(() => session?.session_date ?? getTodayDateKey())
   const [rounds, setRounds] = useState<SequenceRound[]>(() => normalizeRounds(session))
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState('')
@@ -442,6 +452,11 @@ export function LogSession({
     setSuccess('')
 
     try {
+      if (!sessionDate) {
+        setError('Choose a session date before saving.')
+        return
+      }
+
       const validationError = validateRoundInput(rounds)
       if (validationError) {
         setError(validationError)
@@ -451,7 +466,7 @@ export function LogSession({
       const input = {
         userId,
         trainingType,
-        sessionDate: session?.session_date,
+        sessionDate,
         notes: session?.notes ?? undefined,
         rounds: rounds.flatMap((round, roundIndex) =>
           round.spots.map((spot) => ({
@@ -473,6 +488,7 @@ export function LogSession({
       setSuccess(isEditing ? 'Session updated. Your stats are refreshed.' : 'Session saved. Your progress is updated.')
       if (!isEditing) {
         setRounds([createDefaultRound()])
+        setSessionDate(getTodayDateKey())
       }
       await onSessionSaved()
     } catch (err) {
@@ -480,11 +496,12 @@ export function LogSession({
     } finally {
       setIsSaving(false)
     }
-  }, [isEditing, onSessionSaved, rounds, session, trainingType, userId])
+  }, [isEditing, onSessionSaved, rounds, session, sessionDate, trainingType, userId])
 
   const totals = calculateSessionTotals(rounds)
   const canSave =
     !isSaving &&
+    Boolean(sessionDate) &&
     rounds.length > 0 &&
     rounds.some((round) => round.spots.some((spot) => spot.attempts > 0)) &&
     rounds.every((round) => round.spots.every((spot) => spot.makes >= 0 && spot.attempts >= 0 && spot.makes <= spot.attempts))
@@ -504,11 +521,24 @@ export function LogSession({
       <div className="px-5 mb-5">
         <SectionHeader
           eyebrow="Step 1"
-          title="Training Type"
-          description="Pick the workout style for this shooting session."
+          title="Session Details"
+          description="Pick the workout style and date for this shooting session."
           className="mb-3"
         />
-        <TrainingTypeSelector selected={trainingType} onChange={setTrainingType} />
+        <div className="flex flex-col gap-3">
+          <TrainingTypeSelector selected={trainingType} onChange={setTrainingType} />
+          <label className="block rounded-card border border-border bg-card p-4 shadow-card">
+            <span className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+              Session Date
+            </span>
+            <input
+              type="date"
+              value={sessionDate}
+              onChange={(event) => setSessionDate(event.target.value)}
+              className="w-full rounded-xl border border-border bg-secondary px-3 py-3 text-sm font-bold text-foreground [color-scheme:dark] focus:border-primary focus:outline-none"
+            />
+          </label>
+        </div>
       </div>
 
       <div className="px-5 mb-3">
