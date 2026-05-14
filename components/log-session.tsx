@@ -3,6 +3,7 @@
 import { useState, useCallback } from 'react'
 import { Plus, Trash2, Target } from 'lucide-react'
 import { ZONES, TRAINING_TYPES, RANGES, type Zone, type Range, type TrainingType, type Round } from '@/lib/data'
+import { createSessionWithRounds } from '@/lib/sessions'
 
 function TrainingTypeSelector({
   selected,
@@ -163,12 +164,20 @@ function RoundCard({
   )
 }
 
-export function LogSession() {
+export function LogSession({
+  userId,
+  onSessionSaved,
+}: {
+  userId: string
+  onSessionSaved: () => Promise<void>
+}) {
   const [trainingType, setTrainingType] = useState<TrainingType>('Spot Shooting')
   const [rounds, setRounds] = useState<Round[]>([
-    { id: 1, zone: 'Top Key', range: '3PT', attempts: 20, makes: 11 },
-    { id: 2, zone: 'Left Corner', range: 'Midrange', attempts: 15, makes: 8 },
+    { id: 1, zone: 'Top Key', range: '3PT', attempts: 0, makes: 0 },
   ])
+  const [isSaving, setIsSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
 
   const addRound = useCallback(() => {
     setRounds((prev) => [
@@ -189,6 +198,32 @@ export function LogSession() {
   const deleteRound = useCallback((id: number) => {
     setRounds((prev) => prev.filter((r) => r.id !== id))
   }, [])
+
+  const saveSession = useCallback(async () => {
+    setIsSaving(true)
+    setError('')
+    setSuccess('')
+
+    try {
+      await createSessionWithRounds({
+        userId,
+        trainingType,
+        rounds: rounds.map((round) => ({
+          zone: round.zone,
+          range: round.range,
+          attempts: round.attempts,
+          makes: round.makes,
+        })),
+      })
+      setSuccess('Session saved.')
+      setRounds([{ id: 1, zone: 'Top Key', range: '3PT', attempts: 0, makes: 0 }])
+      await onSessionSaved()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save this session.')
+    } finally {
+      setIsSaving(false)
+    }
+  }, [onSessionSaved, rounds, trainingType, userId])
 
   const totalAttempts = rounds.reduce((sum, r) => sum + r.attempts, 0)
   const totalMakes = rounds.reduce((sum, r) => sum + r.makes, 0)
@@ -254,10 +289,22 @@ export function LogSession() {
         </div>
       </div>
 
+      {(error || success) && (
+        <div className="px-5 mb-6">
+          <div className={`rounded-xl p-3 border text-sm ${error ? 'border-destructive/40 text-destructive bg-destructive/10' : 'border-primary/40 text-primary bg-primary/10'}`}>
+            {error || success}
+          </div>
+        </div>
+      )}
+
       {/* Save Button - Sticky */}
       <div className="fixed bottom-16 left-0 right-0 px-5 pb-4 pt-3 bg-gradient-to-t from-background via-background to-transparent z-10">
-        <button className="w-full py-3.5 rounded-xl bg-primary text-primary-foreground font-bold text-sm uppercase tracking-wider hover:brightness-110 active:scale-[0.98] transition-all">
-          Save Session
+        <button
+          onClick={saveSession}
+          disabled={isSaving}
+          className="w-full py-3.5 rounded-xl bg-primary text-primary-foreground font-bold text-sm uppercase tracking-wider hover:brightness-110 active:scale-[0.98] transition-all disabled:opacity-60 disabled:active:scale-100"
+        >
+          {isSaving ? 'Saving...' : 'Save Session'}
         </button>
       </div>
     </div>
