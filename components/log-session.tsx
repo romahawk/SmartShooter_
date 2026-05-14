@@ -5,7 +5,7 @@ import { Copy, Plus, Trash2, Target } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SectionHeader } from '@/components/ui/section-header'
-import { TRAINING_TYPES, type Range, type TrainingType, type Zone } from '@/lib/data'
+import { RANGES, TRAINING_TYPES, type Range, type TrainingType, type Zone } from '@/lib/data'
 import { createSessionWithRounds, updateSessionWithRounds } from '@/lib/sessions'
 import type { Round as SavedRound, SessionWithRounds } from '@/lib/types'
 
@@ -72,11 +72,11 @@ function createDefaultSpots(shotsPerSpot = DEFAULT_SHOTS_PER_SPOT): RoundSpot[] 
   }))
 }
 
-function createDefaultRound(id = 1, shotsPerSpot = DEFAULT_SHOTS_PER_SPOT): SequenceRound {
+function createDefaultRound(id = 1, shotsPerSpot = DEFAULT_SHOTS_PER_SPOT, range = DEFAULT_RANGE): SequenceRound {
   return {
     id,
     direction: 'left-to-right',
-    range: DEFAULT_RANGE,
+    range,
     spots: createDefaultSpots(shotsPerSpot),
   }
 }
@@ -136,6 +136,11 @@ function normalizeRounds(session?: SessionWithRounds): SequenceRound[] {
 function getInitialShotsPerSpot(session?: SessionWithRounds) {
   const firstAttemptValue = session?.rounds.find((round) => round.attempts > 0)?.attempts
   return firstAttemptValue ?? DEFAULT_SHOTS_PER_SPOT
+}
+
+function getInitialRange(session?: SessionWithRounds): Range {
+  const savedRange = session?.rounds.find((round) => RANGES.includes(round.range as Range))?.range
+  return (savedRange as Range | undefined) ?? DEFAULT_RANGE
 }
 
 function parseShotValue(value: string) {
@@ -363,6 +368,41 @@ function ShotsPerSpotSelector({
   )
 }
 
+function RangeSelector({
+  selected,
+  onChange,
+}: {
+  selected: Range
+  onChange: (range: Range) => void
+}) {
+  return (
+    <div className="rounded-card border border-border bg-card p-4 shadow-card">
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div>
+          <p className="text-sm font-bold text-foreground">Range Type</p>
+          <p className="text-xs text-muted-foreground">Applies to every spot in this session.</p>
+        </div>
+        <Badge variant="analytics">{selected}</Badge>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {RANGES.map((range) => (
+          <button
+            key={range}
+            onClick={() => onChange(range)}
+            className={`min-h-11 rounded-xl px-2 text-xs font-bold uppercase tracking-wider transition-colors ${
+              selected === range
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-secondary text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            {range}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function LogSession({
   userId,
   onSessionSaved,
@@ -377,6 +417,7 @@ export function LogSession({
   const isEditing = Boolean(session)
   const [shotsPerSpot, setShotsPerSpot] = useState(() => getInitialShotsPerSpot(session))
   const [trainingType, setTrainingType] = useState<TrainingType>((session?.training_type as TrainingType) ?? 'Spot Shooting')
+  const [sessionRange, setSessionRange] = useState<Range>(() => getInitialRange(session))
   const [sessionDate, setSessionDate] = useState(() => session?.session_date ?? getTodayDateKey())
   const [rounds, setRounds] = useState<SequenceRound[]>(() => normalizeRounds(session))
   const [isSaving, setIsSaving] = useState(false)
@@ -386,9 +427,9 @@ export function LogSession({
   const addRound = useCallback(() => {
     setRounds((prev) => [
       ...prev,
-      createDefaultRound(prev.length > 0 ? Math.max(...prev.map((round) => round.id)) + 1 : 1, shotsPerSpot),
+      createDefaultRound(prev.length > 0 ? Math.max(...prev.map((round) => round.id)) + 1 : 1, shotsPerSpot, sessionRange),
     ])
-  }, [shotsPerSpot])
+  }, [sessionRange, shotsPerSpot])
 
   const duplicateRound = useCallback((id: number) => {
     setRounds((prev) => {
@@ -423,6 +464,11 @@ export function LogSession({
         })),
       })),
     )
+  }, [])
+
+  const updateSessionRange = useCallback((range: Range) => {
+    setSessionRange(range)
+    setRounds((prev) => prev.map((round) => ({ ...round, range })))
   }, [])
 
   const updateSpotValue = useCallback((roundId: number, zone: Zone, value: number) => {
@@ -487,7 +533,7 @@ export function LogSession({
 
       setSuccess(isEditing ? 'Session updated. Your stats are refreshed.' : 'Session saved. Your progress is updated.')
       if (!isEditing) {
-        setRounds([createDefaultRound()])
+        setRounds([createDefaultRound(1, shotsPerSpot, sessionRange)])
         setSessionDate(getTodayDateKey())
       }
       await onSessionSaved()
@@ -496,7 +542,7 @@ export function LogSession({
     } finally {
       setIsSaving(false)
     }
-  }, [isEditing, onSessionSaved, rounds, session, sessionDate, trainingType, userId])
+  }, [isEditing, onSessionSaved, rounds, session, sessionDate, sessionRange, shotsPerSpot, trainingType, userId])
 
   const totals = calculateSessionTotals(rounds)
   const canSave =
@@ -527,6 +573,7 @@ export function LogSession({
         />
         <div className="flex flex-col gap-3">
           <TrainingTypeSelector selected={trainingType} onChange={setTrainingType} />
+          <RangeSelector selected={sessionRange} onChange={updateSessionRange} />
           <label className="block rounded-card border border-border bg-card p-4 shadow-card">
             <span className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
               Session Date
