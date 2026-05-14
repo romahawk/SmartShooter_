@@ -1,0 +1,58 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function ownsUserId() {
+      return signedIn() && request.auth.uid == request.resource.data.user_id;
+    }
+
+    function ownsExistingUserId() {
+      return signedIn() && request.auth.uid == resource.data.user_id;
+    }
+
+    function validNonNegativeNumber(value) {
+      return value is number && value >= 0;
+    }
+
+    function validRoundData() {
+      return request.resource.data.zone is string
+        && request.resource.data.zone.size() > 0
+        && request.resource.data.range is string
+        && request.resource.data.range.size() > 0
+        && validNonNegativeNumber(request.resource.data.attempts)
+        && validNonNegativeNumber(request.resource.data.makes)
+        && request.resource.data.makes <= request.resource.data.attempts;
+    }
+
+    function validSessionData() {
+      return request.resource.data.training_type is string
+        && request.resource.data.training_type.size() > 0
+        && validNonNegativeNumber(request.resource.data.total_attempts)
+        && validNonNegativeNumber(request.resource.data.total_makes)
+        && request.resource.data.total_makes <= request.resource.data.total_attempts
+        && request.resource.data.verification_status in ['self_logged', 'proof_added', 'verified', 'flagged'];
+    }
+
+    match /profiles/{userId} {
+      allow read, delete: if signedIn() && request.auth.uid == userId;
+      allow create, update: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.weekly_shot_goal is number
+        && request.resource.data.weekly_shot_goal >= 0;
+    }
+
+    match /sessions/{sessionId} {
+      allow read, delete: if ownsExistingUserId();
+      allow create, update: if ownsUserId() && validSessionData();
+    }
+
+    match /rounds/{roundId} {
+      allow read, delete: if ownsExistingUserId();
+      allow create, update: if ownsUserId() && validRoundData();
+    }
+  }
+}

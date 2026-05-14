@@ -1,28 +1,120 @@
 'use client'
 
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import type { User } from 'firebase/auth'
 import { BottomNav, type Tab } from '@/components/bottom-nav'
 import { LogSession } from '@/components/log-session'
 import { Analytics } from '@/components/analytics'
 import { Insights } from '@/components/insights'
 import { Profile } from '@/components/profile'
+import { ensureProfile, getCurrentUser, getDashboardStats, getUserSessions } from '@/lib/sessions'
+import type { DashboardStats, Profile as UserProfile, SessionWithRounds } from '@/lib/types'
+
+type LoadState = 'loading' | 'ready' | 'error'
 
 export default function SmartShooterApp() {
   const [activeTab, setActiveTab] = useState<Tab>('log')
+  const [loadState, setLoadState] = useState<LoadState>('loading')
+  const [error, setError] = useState('')
+  const [user, setUser] = useState<User | null>(null)
+  const [profile, setProfile] = useState<UserProfile | null>(null)
+  const [sessions, setSessions] = useState<SessionWithRounds[]>([])
+  const [stats, setStats] = useState<DashboardStats | null>(null)
+
+  const refreshData = useCallback(async () => {
+    try {
+      setLoadState('loading')
+      setError('')
+      const currentUser = await getCurrentUser()
+      if (!currentUser) {
+        window.location.href = '/login'
+        return
+      }
+
+      const [nextProfile, nextSessions, nextStats] = await Promise.all([
+        ensureProfile(currentUser),
+        getUserSessions(currentUser.uid),
+        getDashboardStats(currentUser.uid),
+      ])
+
+      setUser(currentUser)
+      setProfile(nextProfile)
+      setSessions(nextSessions)
+      setStats(nextStats)
+      setLoadState('ready')
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unable to load your SmartShooter data.'
+      setError(
+        message.includes('Missing or insufficient permissions')
+          ? 'Firestore denied access. Deploy the Firestore rules for this Firebase project, then retry.'
+          : message,
+      )
+      setLoadState('error')
+    }
+  }, [])
+
+  useEffect(() => {
+    refreshData()
+  }, [refreshData])
 
   return (
     <div className="min-h-screen bg-background max-w-md mx-auto relative">
-      {/* Status Bar Spacer */}
       <div className="h-[env(safe-area-inset-top)]" />
 
-      <main role="tabpanel">
-        {activeTab === 'log' && <LogSession />}
-        {activeTab === 'analytics' && <Analytics />}
-        {activeTab === 'insights' && <Insights />}
-        {activeTab === 'profile' && <Profile />}
-      </main>
+      {loadState === 'loading' && (
+        <div className="min-h-screen flex items-center justify-center px-5">
+          <div className="text-center">
+            <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+            <p className="text-sm text-muted-foreground">Loading your sessions...</p>
+          </div>
+        </div>
+      )}
 
-      <BottomNav activeTab={activeTab} onTabChange={setActiveTab} />
+      {loadState === 'error' && (
+        <div className="min-h-screen flex items-center justify-center px-5">
+          <div className="bg-card border border-border rounded-xl p-5 text-center">
+            <h1 className="text-lg font-bold mb-2">Could not load SmartShooter</h1>
+            <p className="text-sm text-muted-foreground mb-4">{error}</p>
+            {error.includes('Missing Firebase environment variables') && (
+              <div className="text-left bg-secondary rounded-lg p-3 mb-4">
+                <p className="text-xs text-muted-foreground mb-2">Create `.env.local` in the project root:</p>
+                <pre className="text-[11px] text-foreground whitespace-pre-wrap">
+                  NEXT_PUBLIC_FIREBASE_API_KEY=your-api-key{'\n'}
+                  NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com{'\n'}
+                  NEXT_PUBLIC_FIREBASE_PROJECT_ID=your-project-id
+                </pre>
+              </div>
+            )}
+            {error.includes('Firestore denied access') && (
+              <div className="text-left bg-secondary rounded-lg p-3 mb-4">
+                <p className="text-xs text-muted-foreground mb-2">Run this from the project root:</p>
+                <pre className="text-[11px] text-foreground whitespace-pre-wrap">firebase deploy --only firestore:rules</pre>
+              </div>
+            )}
+            <button
+              onClick={refreshData}
+              className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-bold"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      )}
+
+      {loadState === 'ready' && user && stats && (
+        <>
+          <main role="tabpanel">
+            {activeTab === 'log' && <LogSession userId={user.uid} onSessionSaved={refreshData} />}
+            {activeTab === 'analytics' && <Analytics stats={stats} hasSessions={sessions.length > 0} />}
+            {activeTab === 'insights' && <Insights stats={stats} hasSessions={sessions.length > 0} />}
+            {activeTab === 'profile' && (
+              <Profile user={user} profile={profile} stats={stats} onSignedOut={() => (window.location.href = '/login')} />
+            )}
+          </main>
+
+          <BottomNav activeTab={activeTab} onTabChange={setActiveTab} />
+        </>
+      )}
     </div>
   )
 }

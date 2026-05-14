@@ -12,7 +12,8 @@ import {
   ResponsiveContainer,
   Tooltip,
 } from 'recharts'
-import { weeklyTrend, monthlyTrend, trainingTypeStats, overallStats, activityCalendar, rangeStats, zoneDataByRange, type Range } from '@/lib/data'
+import { type Range } from '@/lib/data'
+import type { ActivityDay as ActivityDayType, DashboardStats, ZoneStats } from '@/lib/types'
 import { useMemo, useState } from 'react'
 
 function KPICard({ label, value, unit, highlight }: { label: string; value: string | number; unit?: string; highlight?: boolean }) {
@@ -88,10 +89,23 @@ function getBadgeColor(accuracy: number): string {
   return '#7da668'
 }
 
-function CourtHeatmap() {
+function EmptyDashboardState() {
+  return (
+    <div className="px-5 mb-5">
+      <div className="bg-card rounded-xl p-5 border border-border text-center">
+        <h2 className="text-base font-bold text-foreground mb-2">Log your first session to unlock your dashboard.</h2>
+        <p className="text-sm text-muted-foreground">
+          Your accuracy trends, heatmap, streak, and weekly progress will appear here after you save training data.
+        </p>
+      </div>
+    </div>
+  )
+}
+
+function CourtHeatmap({ zoneDataByRange }: { zoneDataByRange: DashboardStats['zoneStatsByRange'] }) {
   const [selectedRange, setSelectedRange] = useState<Range>('3PT')
 
-  const zoneData = zoneDataByRange[selectedRange]
+  const zoneData = (zoneDataByRange[selectedRange] ?? []) as ZoneStats[]
   const positions = BADGE_POSITIONS[selectedRange]
 
   return (
@@ -192,7 +206,7 @@ function getCellColor(shots: number): string {
   return '#fb923c'                     // heavy session
 }
 
-function ActivityCalendar() {
+function ActivityCalendar({ activityCalendar }: { activityCalendar: ActivityDayType[] }) {
   const [hoveredDay, setHoveredDay] = useState<{ date: string; shots: number; x: number; y: number } | null>(null)
 
   const { weeks, monthMarkers } = useMemo(() => {
@@ -350,7 +364,9 @@ function ActivityCalendar() {
   )
 }
 
-export function Analytics() {
+export function Analytics({ stats, hasSessions }: { stats: DashboardStats; hasSessions: boolean }) {
+  const maxRangeAttempts = Math.max(1, ...stats.rangeStats.map((s) => s.attempts))
+
   return (
     <div className="flex flex-col pb-20">
       {/* Header */}
@@ -364,14 +380,16 @@ export function Analytics() {
 
       {/* Hero KPIs */}
       <div className="px-5 grid grid-cols-3 gap-3 mb-5">
-        <KPICard label="Overall" value={overallStats.overallAccuracy} unit="%" highlight />
-        <KPICard label="Last 7d" value={overallStats.last7DaysAccuracy} unit="%" />
-        <KPICard label="This Week" value={overallStats.totalShotsThisWeek} />
+        <KPICard label="Overall" value={stats.overallAccuracy} unit="%" highlight />
+        <KPICard label="This Week" value={stats.currentWeekAccuracy} unit="%" />
+        <KPICard label="Shots" value={stats.currentWeekShots} />
       </div>
+
+      {!hasSessions && <EmptyDashboardState />}
 
       {/* Activity Calendar */}
       <div className="px-5 mb-5">
-        <ActivityCalendar />
+        <ActivityCalendar activityCalendar={stats.activityCalendar} />
       </div>
 
       {/* Trend Chart */}
@@ -383,11 +401,11 @@ export function Analytics() {
             </h3>
             <div className="flex items-center gap-1 text-primary">
               <TrendingUp className="w-3 h-3" />
-              <span className="text-[10px] font-medium">+3.2%</span>
+              <span className="text-[10px] font-medium">{stats.lastSessionAccuracy}% last</span>
             </div>
           </div>
           <ResponsiveContainer width="100%" height={180}>
-            <LineChart data={monthlyTrend}>
+            <LineChart data={stats.monthlyTrend}>
               <CartesianGrid strokeDasharray="3 3" stroke="#262626" vertical={false} />
               <XAxis
                 dataKey="week"
@@ -418,7 +436,7 @@ export function Analytics() {
 
       {/* Zone Heatmap */}
       <div className="px-5 mb-5">
-        <CourtHeatmap />
+        <CourtHeatmap zoneDataByRange={stats.zoneStatsByRange} />
       </div>
 
       {/* Performance by Range */}
@@ -428,9 +446,8 @@ export function Analytics() {
             By Range
           </h3>
           <div className="flex flex-col gap-3">
-            {rangeStats.map((r) => {
-              const maxAttempts = Math.max(...rangeStats.map((s) => s.attempts))
-              const barWidth = (r.attempts / maxAttempts) * 100
+            {stats.rangeStats.map((r) => {
+              const barWidth = (r.attempts / maxRangeAttempts) * 100
               return (
                 <div key={r.range} className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between">
@@ -466,7 +483,7 @@ export function Analytics() {
             By Training Type
           </h3>
           <ResponsiveContainer width="100%" height={180}>
-            <BarChart data={trainingTypeStats} layout="vertical" barCategoryGap="20%">
+            <BarChart data={stats.trainingTypeStats} layout="vertical" barCategoryGap="20%">
               <CartesianGrid strokeDasharray="3 3" stroke="#262626" horizontal={false} />
               <XAxis
                 type="number"
@@ -507,7 +524,7 @@ export function Analytics() {
             Daily Volume
           </h3>
           <ResponsiveContainer width="100%" height={120}>
-            <BarChart data={weeklyTrend}>
+            <BarChart data={stats.weeklyTrend}>
               <XAxis
                 dataKey="day"
                 axisLine={false}

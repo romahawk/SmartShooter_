@@ -1,6 +1,7 @@
 'use client'
 
 import { Brain, Crosshair, TrendingDown, Activity, ChevronRight } from 'lucide-react'
+import type { DashboardStats } from '@/lib/types'
 
 interface InsightCard {
   icon: React.ReactNode
@@ -10,45 +11,6 @@ interface InsightCard {
   cta: string
   priority: 'high' | 'medium' | 'low'
 }
-
-const insights: InsightCard[] = [
-  {
-    icon: <Crosshair className="w-5 h-5" />,
-    label: 'Weekly Focus',
-    headline: 'Left Wing needs attention',
-    description:
-      'Your left wing accuracy dropped to 39.8% this week, significantly below your 47.2% average. Dedicate 2-3 focused sets from this zone in your next session.',
-    cta: 'Focus next session',
-    priority: 'high',
-  },
-  {
-    icon: <TrendingDown className="w-5 h-5" />,
-    label: 'Weakest Zone',
-    headline: 'Off-dribble shooting underperforming',
-    description:
-      'Your off-dribble accuracy is 38.6%, the lowest across all training types. Consider slowing your approach and setting your feet before release.',
-    cta: 'Add off-dribble drill',
-    priority: 'high',
-  },
-  {
-    icon: <Activity className="w-5 h-5" />,
-    label: 'Volume',
-    headline: 'Volume is trending above target',
-    description:
-      'You have logged 620 shots this week, exceeding your 500-shot weekly goal by 24%. Maintain intensity but monitor fatigue in your shooting form.',
-    cta: 'Increase volume by 20%',
-    priority: 'medium',
-  },
-  {
-    icon: <TrendingDown className="w-5 h-5" />,
-    label: 'Plateau Alert',
-    headline: 'Top key accuracy has plateaued',
-    description:
-      'Your top key accuracy has held steady at 51-52% for three weeks. Introduce variation: step-back threes or contested catch-and-shoot to break through.',
-    cta: 'Try new drill pattern',
-    priority: 'low',
-  },
-]
 
 function getPriorityColor(priority: InsightCard['priority']) {
   switch (priority) {
@@ -72,7 +34,56 @@ function getPriorityBadge(priority: InsightCard['priority']) {
   }
 }
 
-export function Insights() {
+function buildInsights(stats: DashboardStats, hasSessions: boolean): InsightCard[] {
+  if (!hasSessions) {
+    return [
+      {
+        icon: <Activity className="w-5 h-5" />,
+        label: 'Start',
+        headline: 'Log your first session',
+        description: 'Save a few rounds from different zones and SmartShooter will surface trends from your real data.',
+        cta: 'Open log tab',
+        priority: 'medium',
+      },
+    ]
+  }
+
+  return [
+    {
+      icon: <Crosshair className="w-5 h-5" />,
+      label: 'Weekly Focus',
+      headline: stats.weakestZone ? `${stats.weakestZone} needs attention` : 'Build more zone data',
+      description: stats.weakestZone
+        ? `Your weakest zone is ${stats.weakestZone}. Add focused reps there in your next session and compare the heatmap afterward.`
+        : 'Log attempts from multiple zones to unlock stronger recommendations.',
+      cta: 'Focus next session',
+      priority: 'high',
+    },
+    {
+      icon: <TrendingDown className="w-5 h-5" />,
+      label: 'Accuracy',
+      headline: `${stats.overallAccuracy}% overall accuracy`,
+      description: `Your latest saved session was ${stats.lastSessionAccuracy}%. Keep rounds consistent so weekly changes are easier to spot.`,
+      cta: 'Review analytics',
+      priority: 'medium',
+    },
+    {
+      icon: <Activity className="w-5 h-5" />,
+      label: 'Volume',
+      headline: `${stats.currentWeekShots} shots logged this week`,
+      description:
+        stats.weeklyProgress >= 100
+          ? `You have reached your ${stats.weeklyShotGoal}-shot weekly goal. Keep quality high as volume climbs.`
+          : `You are ${Math.round(stats.weeklyProgress)}% of the way to your ${stats.weeklyShotGoal}-shot weekly goal.`,
+      cta: 'Add more reps',
+      priority: stats.weeklyProgress >= 100 ? 'low' : 'medium',
+    },
+  ]
+}
+
+export function Insights({ stats, hasSessions }: { stats: DashboardStats; hasSessions: boolean }) {
+  const insights = buildInsights(stats, hasSessions)
+
   return (
     <div className="flex flex-col pb-20">
       {/* Header */}
