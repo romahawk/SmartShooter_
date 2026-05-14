@@ -67,7 +67,7 @@ export default function SignupPage() {
           <p className="text-sm text-muted-foreground">Create your account and start logging sessions.</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="bg-card rounded-xl p-5 border border-border flex flex-col gap-4">
+        <form onSubmit={handleSubmit} className="premium-card rounded-xl p-5 border flex flex-col gap-4">
           <div>
             <label className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-1.5 block">
               Name

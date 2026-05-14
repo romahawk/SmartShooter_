@@ -10,19 +10,19 @@ const badgeVariants = cva(
     variants: {
       variant: {
         default:
-          'border-transparent bg-primary text-primary-foreground [a&]:hover:bg-primary/90',
+          'border-primary/25 bg-primary-soft text-primary [a&]:hover:bg-primary/20',
         analytics:
-          'border-transparent bg-analytics/15 text-analytics [a&]:hover:bg-analytics/25',
+          'border-analytics/25 bg-analytics-soft text-analytics [a&]:hover:bg-analytics/25',
         success:
-          'border-transparent bg-success/15 text-success [a&]:hover:bg-success/25',
+          'border-success/25 bg-success-soft text-success [a&]:hover:bg-success/25',
         warning:
-          'border-transparent bg-warning/15 text-warning [a&]:hover:bg-warning/25',
+          'border-warning/25 bg-warning-soft text-warning [a&]:hover:bg-warning/25',
         secondary:
-          'border-transparent bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90',
+          'border-border bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90',
         destructive:
-          'border-transparent bg-destructive/15 text-destructive [a&]:hover:bg-destructive/25 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40',
+          'border-destructive/25 bg-destructive-soft text-destructive [a&]:hover:bg-destructive/25 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40',
         outline:
-          'border-border text-muted-foreground [a&]:hover:bg-secondary [a&]:hover:text-foreground',
+          'border-border-strong bg-white/[0.02] text-muted-foreground [a&]:hover:bg-secondary [a&]:hover:text-foreground',
       },
     },
     defaultVariants: {

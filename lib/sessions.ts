@@ -8,6 +8,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  updateDoc,
   writeBatch,
   where,
 } from 'firebase/firestore'
@@ -250,6 +251,18 @@ export async function ensureProfile(user: User): Promise<Profile> {
     created_at: nowIso(),
     updated_at: nowIso(),
   }
+}
+
+export async function updateWeeklyShotGoal(userId: string, weeklyShotGoal: number) {
+  if (!Number.isFinite(weeklyShotGoal) || weeklyShotGoal < 1) {
+    throw new Error('Weekly shot goal must be at least 1 shot.')
+  }
+
+  const db = getFirebaseDb()
+  await updateDoc(doc(db, 'profiles', userId), {
+    weekly_shot_goal: Math.round(weeklyShotGoal),
+    updated_at: serverTimestamp(),
+  })
 }
 
 export async function getUserSessions(userId: string): Promise<SessionWithRounds[]> {

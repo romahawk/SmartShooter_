@@ -30,12 +30,16 @@ function MetricCard({
   const valueSize = typeof value === 'string' && value.length > 8 ? 'text-2xl' : 'text-3xl'
 
   return (
-    <div className={cn('rounded-card border border-border bg-card p-4 shadow-card', className)}>
+    <div className={cn('premium-card premium-card-hover rounded-card border p-4', className)}>
       <div className="mb-3 flex items-center justify-between gap-3">
         <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
           {label}
         </span>
-        {icon && <div className={cn('shrink-0', toneClass[tone])}>{icon}</div>}
+        {icon && (
+          <div className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/[0.03]', toneClass[tone])}>
+            {icon}
+          </div>
+        )}
       </div>
       <div className="flex items-baseline gap-1">
         <span className={cn('break-words font-mono font-bold leading-none', valueSize, toneClass[tone])}>

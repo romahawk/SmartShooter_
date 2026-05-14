@@ -71,7 +71,7 @@ export default function SmartShooterApp() {
 
       {loadState === 'error' && (
         <div className="min-h-screen flex items-center justify-center px-5">
-          <div className="bg-card border border-border rounded-xl p-5 text-center">
+          <div className="premium-card border rounded-xl p-5 text-center">
             <h1 className="text-lg font-bold mb-2">Could not load SmartShooter</h1>
             <p className="text-sm text-muted-foreground mb-4">{error}</p>
             {error.includes('Missing Firebase environment variables') && (
@@ -119,7 +119,13 @@ export default function SmartShooterApp() {
               <Analytics stats={stats} sessions={sessions} hasSessions={sessions.length > 0} />
             )}
             {activeTab === 'profile' && (
-              <Profile user={user} profile={profile} stats={stats} onSignedOut={() => (window.location.href = '/login')} />
+              <Profile
+                user={user}
+                profile={profile}
+                stats={stats}
+                onProfileUpdated={refreshData}
+                onSignedOut={() => (window.location.href = '/login')}
+              />
             )}
           </main>
 

@@ -18,7 +18,7 @@ function EmptyState({
   return (
     <div
       className={cn(
-        'rounded-card border border-dashed border-border bg-card p-6 text-center shadow-card',
+        'premium-card rounded-card border border-dashed p-6 text-center',
         className,
       )}
     >

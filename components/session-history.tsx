@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { CalendarDays, ChevronRight, Pencil, Trash2, Trophy } from 'lucide-react'
+import { CalendarDays, ChevronRight, Crosshair, Flame, Pencil, Trash2, Trophy } from 'lucide-react'
 import { LogSession } from '@/components/log-session'
 import {
   Sheet,
@@ -42,6 +42,28 @@ function formatSessionRanges(rounds: Round[]) {
   return ranges.length === 1 ? ranges[0] : 'Mixed'
 }
 
+function getSessionZoneSummary(rounds: Round[]) {
+  const byZone = new Map<string, { makes: number; attempts: number }>()
+
+  for (const round of rounds) {
+    const zone = String(round.zone)
+    const current = byZone.get(zone) ?? { makes: 0, attempts: 0 }
+    byZone.set(zone, {
+      makes: current.makes + round.makes,
+      attempts: current.attempts + round.attempts,
+    })
+  }
+
+  return Array.from(byZone.entries())
+    .map(([zone, value]) => ({
+      zone,
+      makes: value.makes,
+      attempts: value.attempts,
+      accuracy: value.attempts > 0 ? Math.round((value.makes / value.attempts) * 1000) / 10 : 0,
+    }))
+    .filter((zone) => zone.attempts > 0)
+}
+
 function groupSessionRounds(rounds: Round[]) {
   const grouped = new Map<number, Round[]>()
   const zoneOrder = new Map(ZONES.map((zone, index) => [zone, index]))
@@ -76,7 +98,7 @@ function SessionRow({
   return (
     <button
       onClick={onOpen}
-      className="w-full bg-card border border-border rounded-xl p-4 text-left active:scale-[0.99] transition-transform"
+      className="premium-card premium-card-hover w-full rounded-xl border p-4 text-left active:scale-[0.99]"
     >
       <div className="flex items-start justify-between gap-3 mb-3">
         <div>
@@ -120,13 +142,33 @@ function SessionDetail({
 }) {
   const groupedRounds = groupSessionRounds(session.rounds)
   const ranges = getSessionRanges(session.rounds)
+  const zoneSummary = getSessionZoneSummary(session.rounds)
+  const hotZone = zoneSummary.reduce<typeof zoneSummary[number] | null>(
+    (best, zone) => (!best || zone.accuracy > best.accuracy ? zone : best),
+    null,
+  )
+  const focusZone = zoneSummary.reduce<typeof zoneSummary[number] | null>(
+    (focus, zone) => (!focus || zone.accuracy < focus.accuracy ? zone : focus),
+    null,
+  )
 
   return (
     <div className="px-4 pb-6 overflow-y-auto">
-      <div className="mb-4 flex flex-wrap gap-2">
-        {ranges.map((range) => (
-          <Badge key={range} variant="analytics">{range}</Badge>
-        ))}
+      <div className="hero-surface mb-4 rounded-[1.25rem] border p-4">
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-primary">Activity Detail</p>
+            <h2 className="mt-1 text-lg font-bold text-foreground">{session.training_type}</h2>
+            <p className="text-xs text-muted-foreground">{formatLongDate(session.session_date)}</p>
+          </div>
+          <p className="font-mono text-3xl font-bold text-primary">{session.accuracy}%</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {ranges.map((range) => (
+            <Badge key={range} variant="analytics">{range}</Badge>
+          ))}
+          <Badge variant="outline">{groupedRounds.length} rounds</Badge>
+        </div>
       </div>
 
       <div className="grid grid-cols-3 gap-2 text-center mb-4">
@@ -143,6 +185,27 @@ function SessionDetail({
           <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Accuracy</p>
         </div>
       </div>
+
+      {zoneSummary.length > 0 && (
+        <div className="mb-4 grid grid-cols-2 gap-2">
+          <div className="premium-card rounded-xl border p-3">
+            <div className="mb-2 flex items-center gap-2 text-success">
+              <Flame className="size-4" />
+              <p className="text-[10px] font-bold uppercase tracking-widest">Hot Zone</p>
+            </div>
+            <p className="truncate text-sm font-bold text-foreground">{hotZone?.zone}</p>
+            <p className="mt-1 font-mono text-sm font-bold text-success">{hotZone?.accuracy}%</p>
+          </div>
+          <div className="premium-card rounded-xl border p-3">
+            <div className="mb-2 flex items-center gap-2 text-warning">
+              <Crosshair className="size-4" />
+              <p className="text-[10px] font-bold uppercase tracking-widest">Focus Zone</p>
+            </div>
+            <p className="truncate text-sm font-bold text-foreground">{focusZone?.zone}</p>
+            <p className="mt-1 font-mono text-sm font-bold text-warning">{focusZone?.accuracy}%</p>
+          </div>
+        </div>
+      )}
 
       <div className="flex gap-2 mb-4">
         <button
@@ -165,7 +228,7 @@ function SessionDetail({
         {groupedRounds.map((round) => {
           const accuracy = round.attempts > 0 ? Math.round((round.makes / round.attempts) * 1000) / 10 : 0
           return (
-            <div key={round.roundIndex} className="bg-card border border-border rounded-xl p-4">
+            <div key={round.roundIndex} className="premium-card rounded-xl border p-4">
               <div className="flex items-center justify-between mb-2">
                 <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
                   Round {round.roundIndex}
@@ -247,7 +310,7 @@ export function SessionHistory({
 
       <div className="px-5 flex flex-col gap-3">
         {sessions.length === 0 ? (
-          <div className="bg-card border border-border rounded-xl p-5 text-center">
+          <div className="premium-card rounded-xl border p-5 text-center">
             <CalendarDays className="w-8 h-8 text-primary mx-auto mb-3" />
             <h2 className="text-base font-bold text-foreground mb-1">No activities yet</h2>
             <p className="text-sm text-muted-foreground">Your saved sessions will appear here.</p>
