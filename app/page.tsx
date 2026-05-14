@@ -3,17 +3,18 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { User } from 'firebase/auth'
 import { BottomNav, type Tab } from '@/components/bottom-nav'
+import { Dashboard } from '@/components/dashboard'
 import { LogSession } from '@/components/log-session'
 import { Analytics } from '@/components/analytics'
-import { Insights } from '@/components/insights'
 import { Profile } from '@/components/profile'
-import { ensureProfile, getCurrentUser, getDashboardStats, getUserSessions } from '@/lib/sessions'
+import { SessionHistory } from '@/components/session-history'
+import { ensureProfile, getCurrentUser, getDashboardStatsFromSessions, getUserSessions } from '@/lib/sessions'
 import type { DashboardStats, Profile as UserProfile, SessionWithRounds } from '@/lib/types'
 
 type LoadState = 'loading' | 'ready' | 'error'
 
 export default function SmartShooterApp() {
-  const [activeTab, setActiveTab] = useState<Tab>('log')
+  const [activeTab, setActiveTab] = useState<Tab>('dashboard')
   const [loadState, setLoadState] = useState<LoadState>('loading')
   const [error, setError] = useState('')
   const [user, setUser] = useState<User | null>(null)
@@ -31,11 +32,9 @@ export default function SmartShooterApp() {
         return
       }
 
-      const [nextProfile, nextSessions, nextStats] = await Promise.all([
-        ensureProfile(currentUser),
-        getUserSessions(currentUser.uid),
-        getDashboardStats(currentUser.uid),
-      ])
+      const nextProfile = await ensureProfile(currentUser)
+      const nextSessions = await getUserSessions(currentUser.uid)
+      const nextStats = await getDashboardStatsFromSessions(currentUser.uid, nextSessions)
 
       setUser(currentUser)
       setProfile(nextProfile)
@@ -104,9 +103,19 @@ export default function SmartShooterApp() {
       {loadState === 'ready' && user && stats && (
         <>
           <main role="tabpanel">
+            {activeTab === 'dashboard' && (
+              <Dashboard
+                profile={profile}
+                stats={stats}
+                sessions={sessions}
+                onLogSession={() => setActiveTab('log')}
+              />
+            )}
             {activeTab === 'log' && <LogSession userId={user.uid} onSessionSaved={refreshData} />}
+            {activeTab === 'history' && (
+              <SessionHistory userId={user.uid} sessions={sessions} onSessionsChanged={refreshData} />
+            )}
             {activeTab === 'analytics' && <Analytics stats={stats} hasSessions={sessions.length > 0} />}
-            {activeTab === 'insights' && <Insights stats={stats} hasSessions={sessions.length > 0} />}
             {activeTab === 'profile' && (
               <Profile user={user} profile={profile} stats={stats} onSignedOut={() => (window.location.href = '/login')} />
             )}

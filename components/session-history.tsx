@@ -1,0 +1,267 @@
+'use client'
+
+import { useState } from 'react'
+import { CalendarDays, ChevronRight, Pencil, Trash2, Trophy } from 'lucide-react'
+import { LogSession } from '@/components/log-session'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { deleteSessionWithRounds } from '@/lib/sessions'
+import type { SessionWithRounds } from '@/lib/types'
+
+function formatLongDate(value: string) {
+  return new Date(`${value}T00:00:00`).toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
+}
+
+function SessionRow({
+  session,
+  onOpen,
+}: {
+  session: SessionWithRounds
+  onOpen: () => void
+}) {
+  return (
+    <button
+      onClick={onOpen}
+      className="w-full bg-card border border-border rounded-xl p-4 text-left active:scale-[0.99] transition-transform"
+    >
+      <div className="flex items-start justify-between gap-3 mb-3">
+        <div>
+          <h2 className="text-sm font-bold text-foreground">{session.training_type}</h2>
+          <p className="text-xs text-muted-foreground">{formatLongDate(session.session_date)}</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <p className="text-xl font-bold font-mono text-primary">{session.accuracy}%</p>
+          <ChevronRight className="w-4 h-4 text-muted-foreground" />
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="bg-secondary rounded-lg py-2">
+          <p className="text-sm font-bold font-mono text-foreground">{session.total_attempts}</p>
+          <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Shots</p>
+        </div>
+        <div className="bg-secondary rounded-lg py-2">
+          <p className="text-sm font-bold font-mono text-foreground">{session.total_makes}</p>
+          <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Makes</p>
+        </div>
+        <div className="bg-secondary rounded-lg py-2">
+          <p className="text-sm font-bold font-mono text-foreground">{session.rounds.length}</p>
+          <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Rounds</p>
+        </div>
+      </div>
+    </button>
+  )
+}
+
+function SessionDetail({
+  session,
+  onEdit,
+  onDelete,
+}: {
+  session: SessionWithRounds
+  onEdit: () => void
+  onDelete: () => void
+}) {
+  return (
+    <div className="px-4 pb-6 overflow-y-auto">
+      <div className="grid grid-cols-3 gap-2 text-center mb-4">
+        <div className="bg-secondary rounded-lg py-3">
+          <p className="text-lg font-bold font-mono text-foreground">{session.total_attempts}</p>
+          <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Shots</p>
+        </div>
+        <div className="bg-secondary rounded-lg py-3">
+          <p className="text-lg font-bold font-mono text-foreground">{session.total_makes}</p>
+          <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Makes</p>
+        </div>
+        <div className="bg-secondary rounded-lg py-3">
+          <p className="text-lg font-bold font-mono text-primary">{session.accuracy}%</p>
+          <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Accuracy</p>
+        </div>
+      </div>
+
+      <div className="flex gap-2 mb-4">
+        <button
+          onClick={onEdit}
+          className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-secondary text-foreground text-sm font-bold"
+        >
+          <Pencil className="w-4 h-4" />
+          Edit
+        </button>
+        <button
+          onClick={onDelete}
+          className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-destructive/10 text-destructive text-sm font-bold"
+        >
+          <Trash2 className="w-4 h-4" />
+          Delete
+        </button>
+      </div>
+
+      <div className="flex flex-col gap-3">
+        {session.rounds.map((round) => {
+          const accuracy = round.attempts > 0 ? Math.round((round.makes / round.attempts) * 1000) / 10 : 0
+          return (
+            <div key={round.id} className="bg-card border border-border rounded-xl p-4">
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+                  Round {round.round_index}
+                </p>
+                <p className="text-sm font-bold font-mono text-primary">{accuracy}%</p>
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-foreground">{round.zone}</span>
+                <span className="text-muted-foreground">{round.range}</span>
+                <span className="font-mono text-foreground">
+                  {round.makes}/{round.attempts}
+                </span>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+export function SessionHistory({
+  userId,
+  sessions,
+  onSessionsChanged,
+}: {
+  userId: string
+  sessions: SessionWithRounds[]
+  onSessionsChanged: () => Promise<void>
+}) {
+  const [selectedSession, setSelectedSession] = useState<SessionWithRounds | null>(null)
+  const [isEditing, setIsEditing] = useState(false)
+  const [deleteCandidate, setDeleteCandidate] = useState<SessionWithRounds | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [error, setError] = useState('')
+
+  async function confirmDelete() {
+    if (!deleteCandidate) return
+    setIsDeleting(true)
+    setError('')
+
+    try {
+      await deleteSessionWithRounds(deleteCandidate)
+      setDeleteCandidate(null)
+      setSelectedSession(null)
+      await onSessionsChanged()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to delete this session.')
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
+  async function handleEdited() {
+    await onSessionsChanged()
+    setIsEditing(false)
+    setSelectedSession(null)
+  }
+
+  return (
+    <div className="flex flex-col pb-24">
+      <div className="px-5 pt-4 pb-5">
+        <div className="flex items-center gap-2 mb-1">
+          <Trophy className="w-5 h-5 text-primary" />
+          <h1 className="text-xl font-bold tracking-tight text-foreground">Activities</h1>
+        </div>
+        <p className="text-xs text-muted-foreground">Review, edit, or delete saved sessions</p>
+      </div>
+
+      <div className="px-5 flex flex-col gap-3">
+        {sessions.length === 0 ? (
+          <div className="bg-card border border-border rounded-xl p-5 text-center">
+            <CalendarDays className="w-8 h-8 text-primary mx-auto mb-3" />
+            <h2 className="text-base font-bold text-foreground mb-1">No activities yet</h2>
+            <p className="text-sm text-muted-foreground">Your saved sessions will appear here.</p>
+          </div>
+        ) : (
+          sessions.map((session) => (
+            <SessionRow key={session.id} session={session} onOpen={() => setSelectedSession(session)} />
+          ))
+        )}
+      </div>
+
+      <Sheet open={Boolean(selectedSession)} onOpenChange={(open) => {
+        if (!open) {
+          setSelectedSession(null)
+          setIsEditing(false)
+        }
+      }}>
+        <SheetContent side="bottom" className="max-h-[90vh] rounded-t-2xl border-border">
+          {selectedSession && (
+            <>
+              <SheetHeader>
+                <SheetTitle>{isEditing ? 'Edit Session' : selectedSession.training_type}</SheetTitle>
+                <SheetDescription>{formatLongDate(selectedSession.session_date)}</SheetDescription>
+              </SheetHeader>
+              {isEditing ? (
+                <div className="overflow-y-auto">
+                  <LogSession
+                    userId={userId}
+                    session={selectedSession}
+                    onSessionSaved={handleEdited}
+                    onCancel={() => setIsEditing(false)}
+                  />
+                </div>
+              ) : (
+                <SessionDetail
+                  session={selectedSession}
+                  onEdit={() => setIsEditing(true)}
+                  onDelete={() => setDeleteCandidate(selectedSession)}
+                />
+              )}
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
+
+      <Dialog open={Boolean(deleteCandidate)} onOpenChange={(open) => !open && setDeleteCandidate(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete session?</DialogTitle>
+            <DialogDescription>
+              This removes the session and all of its rounds. This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          {error && <p className="text-sm text-destructive">{error}</p>}
+          <DialogFooter>
+            <button
+              onClick={() => setDeleteCandidate(null)}
+              disabled={isDeleting}
+              className="px-4 py-2 rounded-lg bg-secondary text-foreground text-sm font-bold disabled:opacity-60"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={confirmDelete}
+              disabled={isDeleting}
+              className="px-4 py-2 rounded-lg bg-destructive text-white text-sm font-bold disabled:opacity-60"
+            >
+              {isDeleting ? 'Deleting...' : 'Delete'}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
