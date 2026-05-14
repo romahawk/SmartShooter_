@@ -1,6 +1,6 @@
 'use client'
 
-import { TrendingUp, BarChart3 } from 'lucide-react'
+import { Activity, BarChart3, Crosshair, Flame, Target, TrendingUp } from 'lucide-react'
 import {
   LineChart,
   Line,
@@ -13,26 +13,21 @@ import {
   Tooltip,
 } from 'recharts'
 import { type Range } from '@/lib/data'
-import type { ActivityDay as ActivityDayType, DashboardStats, ZoneStats } from '@/lib/types'
+import { aggregateDashboardStats } from '@/lib/sessions'
+import type { ActivityDay as ActivityDayType, DashboardStats, SessionWithRounds, ZoneStats } from '@/lib/types'
 import { useMemo, useState } from 'react'
-
-function KPICard({ label, value, unit, highlight }: { label: string; value: string | number; unit?: string; highlight?: boolean }) {
-  return (
-    <div className="bg-card rounded-xl p-4 border border-border flex flex-col">
-      <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-1">
-        {label}
-      </span>
-      <div className="flex items-baseline gap-0.5">
-        <span className={`text-3xl font-bold font-mono ${highlight ? 'text-primary' : 'text-foreground'}`}>
-          {value}
-        </span>
-        {unit && <span className="text-sm font-medium text-muted-foreground">{unit}</span>}
-      </div>
-    </div>
-  )
-}
+import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/ui/empty-state'
+import { MetricCard } from '@/components/ui/metric-card'
 
 const RANGE_TABS: Range[] = ['Paint', 'Midrange', '3PT']
+const TIME_FILTERS = [
+  { value: '7d', label: '7D', days: 7 },
+  { value: '30d', label: '30D', days: 30 },
+  { value: 'all', label: 'All', days: null },
+] as const
+
+type TimeFilter = (typeof TIME_FILTERS)[number]['value']
 
 // Badge positions as percentages {left%, top%} relative to the court image
 // The court.png image layout (top to bottom):
@@ -89,17 +84,25 @@ function getBadgeColor(accuracy: number): string {
   return '#7da668'
 }
 
-function EmptyDashboardState() {
-  return (
-    <div className="px-5 mb-5">
-      <div className="bg-card rounded-xl p-5 border border-border text-center">
-        <h2 className="text-base font-bold text-foreground mb-2">Log your first session to unlock your dashboard.</h2>
-        <p className="text-sm text-muted-foreground">
-          Your accuracy trends, heatmap, streak, and weekly progress will appear here after you save training data.
-        </p>
-      </div>
-    </div>
-  )
+function toDateKey(date: Date) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+
+  return `${year}-${month}-${day}`
+}
+
+function filterSessionsByTime(sessions: SessionWithRounds[], filter: TimeFilter) {
+  const selectedFilter = TIME_FILTERS.find((item) => item.value === filter)
+
+  if (!selectedFilter?.days) return sessions
+
+  const cutoff = new Date()
+  cutoff.setHours(0, 0, 0, 0)
+  cutoff.setDate(cutoff.getDate() - (selectedFilter.days - 1))
+  const cutoffKey = toDateKey(cutoff)
+
+  return sessions.filter((session) => session.session_date >= cutoffKey)
 }
 
 function CourtHeatmap({ zoneDataByRange }: { zoneDataByRange: DashboardStats['zoneStatsByRange'] }) {
@@ -107,12 +110,21 @@ function CourtHeatmap({ zoneDataByRange }: { zoneDataByRange: DashboardStats['zo
 
   const zoneData = (zoneDataByRange[selectedRange] ?? []) as ZoneStats[]
   const positions = BADGE_POSITIONS[selectedRange]
+  const rangeAttempts = zoneData.reduce((sum, zone) => sum + zone.attempts, 0)
 
   return (
-    <div className="bg-card rounded-xl p-4 border border-border">
-      <h3 className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-3">
-        Court Heatmap
-      </h3>
+    <div className="bg-card rounded-card p-4 border border-border shadow-card">
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div>
+          <h3 className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+            Court Heatmap
+          </h3>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {rangeAttempts > 0 ? `${rangeAttempts} shots mapped for ${selectedRange}` : `No ${selectedRange} shots yet`}
+          </p>
+        </div>
+        <Crosshair className="size-4 shrink-0 text-analytics" />
+      </div>
 
       {/* Range Filter Tabs */}
       <div className="flex gap-1.5 mb-4">
@@ -145,6 +157,7 @@ function CourtHeatmap({ zoneDataByRange }: { zoneDataByRange: DashboardStats['zo
         {zoneData.map((zone) => {
           const pos = positions[zone.zone]
           if (!pos) return null
+          const hasAttempts = zone.attempts > 0
           const color = getBadgeColor(zone.accuracy)
 
           return (
@@ -153,17 +166,17 @@ function CourtHeatmap({ zoneDataByRange }: { zoneDataByRange: DashboardStats['zo
               className="absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-300 ease-out"
               style={{ left: `${pos.left}%`, top: `${pos.top}%` }}
               role="img"
-              aria-label={`${zone.zone}: ${zone.accuracy}%`}
+              aria-label={`${zone.zone}: ${zone.accuracy}% on ${zone.makes} of ${zone.attempts}`}
             >
               <div
-                className="rounded-md px-2.5 py-1 font-mono text-sm font-bold shadow-lg"
+                className="rounded-lg border px-2.5 py-1 text-center font-mono text-sm font-bold shadow-lg backdrop-blur"
                 style={{
-                  backgroundColor: color,
-                  color: '#1a1a1a',
-                  opacity: 0.9,
+                  backgroundColor: hasAttempts ? color : 'rgba(28, 28, 28, 0.86)',
+                  borderColor: hasAttempts ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.12)',
+                  color: hasAttempts ? '#111111' : '#737373',
                 }}
               >
-                {zone.accuracy}%
+                {hasAttempts ? `${zone.accuracy}%` : '--'}
               </div>
             </div>
           )
@@ -180,6 +193,16 @@ function CourtHeatmap({ zoneDataByRange }: { zoneDataByRange: DashboardStats['zo
           }}
         />
         <span className="text-[10px] text-muted-foreground">High</span>
+      </div>
+
+      <div className="mt-4 grid gap-2">
+        {zoneData.map((zone) => (
+          <div key={zone.zone} className="grid grid-cols-[minmax(0,1fr)_3.5rem_4rem] items-center gap-3 rounded-lg bg-secondary/60 px-3 py-2">
+            <span className="truncate text-xs font-semibold text-foreground">{zone.zone}</span>
+            <span className="text-center font-mono text-xs text-muted-foreground">{zone.makes}/{zone.attempts}</span>
+            <span className="text-right font-mono text-sm font-bold text-primary">{zone.attempts > 0 ? `${zone.accuracy}%` : '--'}</span>
+          </div>
+        ))}
       </div>
     </div>
   )
@@ -245,7 +268,7 @@ function ActivityCalendar({ activityCalendar }: { activityCalendar: ActivityDayT
     })
 
     return { weeks: wks, monthMarkers: markers }
-  }, [])
+  }, [activityCalendar])
 
   const cellSize = 11
   const cellGap = 2
@@ -258,7 +281,7 @@ function ActivityCalendar({ activityCalendar }: { activityCalendar: ActivityDayT
   const totalSessions = activityCalendar.filter((d) => d.shots > 0).length
 
   return (
-    <div className="bg-card rounded-xl p-4 border border-border">
+    <div className="bg-card rounded-card p-4 border border-border shadow-card">
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
           Training Activity
@@ -364,8 +387,58 @@ function ActivityCalendar({ activityCalendar }: { activityCalendar: ActivityDayT
   )
 }
 
-export function Analytics({ stats, hasSessions }: { stats: DashboardStats; hasSessions: boolean }) {
-  const maxRangeAttempts = Math.max(1, ...stats.rangeStats.map((s) => s.attempts))
+function InsightCards({ stats }: { stats: DashboardStats }) {
+  const bestZone = stats.bestZone ?? 'No data'
+  const weakestZone = stats.weakestZone ?? 'No data'
+  const volumeTone = stats.totalShotsAttempted >= stats.weeklyShotGoal ? 'Goal pace' : `${stats.weeklyProgress}% of weekly goal`
+
+  return (
+    <div className="grid gap-3 sm:grid-cols-3">
+      <div className="rounded-card border border-border bg-card p-4 shadow-card">
+        <div className="mb-2 flex items-center gap-2 text-success">
+          <Target className="size-4" />
+          <span className="text-[10px] font-bold uppercase tracking-widest">Best Zone</span>
+        </div>
+        <p className="text-sm font-bold text-foreground">{bestZone}</p>
+        <p className="mt-1 text-xs text-muted-foreground">Lean into what is working.</p>
+      </div>
+      <div className="rounded-card border border-border bg-card p-4 shadow-card">
+        <div className="mb-2 flex items-center gap-2 text-warning">
+          <Crosshair className="size-4" />
+          <span className="text-[10px] font-bold uppercase tracking-widest">Focus Zone</span>
+        </div>
+        <p className="text-sm font-bold text-foreground">{weakestZone}</p>
+        <p className="mt-1 text-xs text-muted-foreground">Good next target for reps.</p>
+      </div>
+      <div className="rounded-card border border-border bg-card p-4 shadow-card">
+        <div className="mb-2 flex items-center gap-2 text-primary">
+          <Flame className="size-4" />
+          <span className="text-[10px] font-bold uppercase tracking-widest">Volume</span>
+        </div>
+        <p className="text-sm font-bold text-foreground">{volumeTone}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{stats.totalSessions} sessions in this view.</p>
+      </div>
+    </div>
+  )
+}
+
+export function Analytics({
+  stats,
+  sessions,
+  hasSessions,
+}: {
+  stats: DashboardStats
+  sessions: SessionWithRounds[]
+  hasSessions: boolean
+}) {
+  const [timeFilter, setTimeFilter] = useState<TimeFilter>('30d')
+  const filteredSessions = useMemo(() => filterSessionsByTime(sessions, timeFilter), [sessions, timeFilter])
+  const filteredStats = useMemo(
+    () => aggregateDashboardStats(filteredSessions, stats.weeklyShotGoal),
+    [filteredSessions, stats.weeklyShotGoal],
+  )
+  const hasFilteredSessions = filteredSessions.length > 0
+  const maxRangeAttempts = Math.max(1, ...filteredStats.rangeStats.map((s) => s.attempts))
 
   return (
     <div className="flex flex-col pb-20">
@@ -376,20 +449,59 @@ export function Analytics({ stats, hasSessions }: { stats: DashboardStats; hasSe
           <h1 className="text-xl font-bold tracking-tight text-foreground">Analytics</h1>
         </div>
         <p className="text-xs text-muted-foreground">Your shooting performance data</p>
+        <div className="mt-4 grid grid-cols-3 gap-2 rounded-card bg-secondary p-1">
+          {TIME_FILTERS.map((filter) => (
+            <Button
+              key={filter.value}
+              type="button"
+              size="sm"
+              variant={timeFilter === filter.value ? 'default' : 'ghost'}
+              className="h-9"
+              onClick={() => setTimeFilter(filter.value)}
+            >
+              {filter.label}
+            </Button>
+          ))}
+        </div>
       </div>
 
       {/* Hero KPIs */}
-      <div className="px-5 grid grid-cols-3 gap-3 mb-5">
-        <KPICard label="Overall" value={stats.overallAccuracy} unit="%" highlight />
-        <KPICard label="This Week" value={stats.currentWeekAccuracy} unit="%" />
-        <KPICard label="Shots" value={stats.currentWeekShots} />
+      <div className="px-5 grid grid-cols-2 gap-3 mb-5 md:grid-cols-4">
+        <MetricCard label="Accuracy" value={filteredStats.overallAccuracy} unit="%" tone="primary" icon={<TrendingUp className="size-4" />} />
+        <MetricCard label="Shots" value={filteredStats.totalShotsAttempted} tone="analytics" icon={<BarChart3 className="size-4" />} />
+        <MetricCard label="Sessions" value={filteredStats.totalSessions} icon={<Activity className="size-4" />} />
+        <MetricCard label="Streak" value={filteredStats.currentStreak} helper="training days" icon={<Flame className="size-4" />} />
       </div>
 
-      {!hasSessions && <EmptyDashboardState />}
+      {!hasSessions && (
+        <div className="px-5 mb-5">
+          <EmptyState
+            icon={<BarChart3 className="size-5" />}
+            title="Log your first session to unlock analytics."
+            description="Accuracy trends, heatmaps, volume, and zone insights will appear after you save training data."
+          />
+        </div>
+      )}
+
+      {hasSessions && !hasFilteredSessions && (
+        <div className="px-5 mb-5">
+          <EmptyState
+            icon={<Activity className="size-5" />}
+            title="No sessions in this range."
+            description="Switch to all time or log a new session to see fresh performance feedback."
+          />
+        </div>
+      )}
+
+      {hasFilteredSessions && (
+        <div className="px-5 mb-5">
+          <InsightCards stats={filteredStats} />
+        </div>
+      )}
 
       {/* Activity Calendar */}
       <div className="px-5 mb-5">
-        <ActivityCalendar activityCalendar={stats.activityCalendar} />
+        <ActivityCalendar activityCalendar={filteredStats.activityCalendar} />
       </div>
 
       {/* Trend Chart */}
@@ -401,11 +513,11 @@ export function Analytics({ stats, hasSessions }: { stats: DashboardStats; hasSe
             </h3>
             <div className="flex items-center gap-1 text-primary">
               <TrendingUp className="w-3 h-3" />
-              <span className="text-[10px] font-medium">{stats.lastSessionAccuracy}% last</span>
+              <span className="text-[10px] font-medium">{filteredStats.lastSessionAccuracy}% last</span>
             </div>
           </div>
           <ResponsiveContainer width="100%" height={180}>
-            <LineChart data={stats.monthlyTrend}>
+            <LineChart data={filteredStats.monthlyTrend}>
               <CartesianGrid strokeDasharray="3 3" stroke="#262626" vertical={false} />
               <XAxis
                 dataKey="week"
@@ -414,7 +526,7 @@ export function Analytics({ stats, hasSessions }: { stats: DashboardStats; hasSe
                 tick={{ fill: '#737373', fontSize: 10 }}
               />
               <YAxis
-                domain={[35, 55]}
+                domain={[0, 100]}
                 axisLine={false}
                 tickLine={false}
                 tick={{ fill: '#737373', fontSize: 10 }}
@@ -436,7 +548,7 @@ export function Analytics({ stats, hasSessions }: { stats: DashboardStats; hasSe
 
       {/* Zone Heatmap */}
       <div className="px-5 mb-5">
-        <CourtHeatmap zoneDataByRange={stats.zoneStatsByRange} />
+        <CourtHeatmap zoneDataByRange={filteredStats.zoneStatsByRange} />
       </div>
 
       {/* Performance by Range */}
@@ -446,7 +558,7 @@ export function Analytics({ stats, hasSessions }: { stats: DashboardStats; hasSe
             By Range
           </h3>
           <div className="flex flex-col gap-3">
-            {stats.rangeStats.map((r) => {
+            {filteredStats.rangeStats.map((r) => {
               const barWidth = (r.attempts / maxRangeAttempts) * 100
               return (
                 <div key={r.range} className="flex flex-col gap-1.5">
@@ -483,11 +595,11 @@ export function Analytics({ stats, hasSessions }: { stats: DashboardStats; hasSe
             By Training Type
           </h3>
           <ResponsiveContainer width="100%" height={180}>
-            <BarChart data={stats.trainingTypeStats} layout="vertical" barCategoryGap="20%">
+            <BarChart data={filteredStats.trainingTypeStats} layout="vertical" barCategoryGap="20%">
               <CartesianGrid strokeDasharray="3 3" stroke="#262626" horizontal={false} />
               <XAxis
                 type="number"
-                domain={[0, 60]}
+                domain={[0, 100]}
                 axisLine={false}
                 tickLine={false}
                 tick={{ fill: '#737373', fontSize: 10 }}
@@ -524,7 +636,7 @@ export function Analytics({ stats, hasSessions }: { stats: DashboardStats; hasSe
             Daily Volume
           </h3>
           <ResponsiveContainer width="100%" height={120}>
-            <BarChart data={stats.weeklyTrend}>
+            <BarChart data={filteredStats.weeklyTrend}>
               <XAxis
                 dataKey="day"
                 axisLine={false}

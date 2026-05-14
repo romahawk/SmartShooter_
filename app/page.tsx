@@ -115,7 +115,9 @@ export default function SmartShooterApp() {
             {activeTab === 'history' && (
               <SessionHistory userId={user.uid} sessions={sessions} onSessionsChanged={refreshData} />
             )}
-            {activeTab === 'analytics' && <Analytics stats={stats} hasSessions={sessions.length > 0} />}
+            {activeTab === 'analytics' && (
+              <Analytics stats={stats} sessions={sessions} hasSessions={sessions.length > 0} />
+            )}
             {activeTab === 'profile' && (
               <Profile user={user} profile={profile} stats={stats} onSignedOut={() => (window.location.href = '/login')} />
             )}
