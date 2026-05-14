@@ -27,6 +27,8 @@ function MetricCard({
   tone?: keyof typeof toneClass
   className?: string
 }) {
+  const valueSize = typeof value === 'string' && value.length > 8 ? 'text-2xl' : 'text-3xl'
+
   return (
     <div className={cn('rounded-card border border-border bg-card p-4 shadow-card', className)}>
       <div className="mb-3 flex items-center justify-between gap-3">
@@ -36,7 +38,7 @@ function MetricCard({
         {icon && <div className={cn('shrink-0', toneClass[tone])}>{icon}</div>}
       </div>
       <div className="flex items-baseline gap-1">
-        <span className={cn('font-mono text-3xl font-bold leading-none', toneClass[tone])}>
+        <span className={cn('break-words font-mono font-bold leading-none', valueSize, toneClass[tone])}>
           {value}
         </span>
         {unit && <span className="text-sm font-semibold text-muted-foreground">{unit}</span>}
