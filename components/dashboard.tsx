@@ -178,7 +178,7 @@ export function Dashboard({
             </div>
             <p className="text-3xl font-bold font-mono text-primary">{Math.round(stats.weeklyProgress)}%</p>
           </div>
-          <div className="h-3 overflow-hidden rounded-full bg-black/35 ring-1 ring-white/[0.04]">
+          <div className="h-3 overflow-hidden rounded-full bg-secondary ring-1 ring-border">
             <div className="h-full rounded-full bg-primary shadow-primary-glow transition-all" style={{ width: `${stats.weeklyProgress}%` }} />
           </div>
         </div>

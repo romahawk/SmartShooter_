@@ -3,9 +3,9 @@
 import { ClipboardList, BarChart3, Home, Plus, Trophy, User } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-export type Tab = 'dashboard' | 'log' | 'history' | 'analytics' | 'profile'
+export type Tab = 'dashboard' | 'log' | 'history' | 'analytics' | 'profile' | 'guide'
 
-const tabs: { id: Tab; label: string; icon: typeof ClipboardList }[] = [
+const tabs: { id: Exclude<Tab, 'guide'>; label: string; icon: typeof ClipboardList }[] = [
   { id: 'dashboard', label: 'Home', icon: Home },
   { id: 'history', label: 'Sessions', icon: Trophy },
   { id: 'log', label: 'Log', icon: Plus },
