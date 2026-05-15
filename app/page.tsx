@@ -8,15 +8,19 @@ import { LogSession } from '@/components/log-session'
 import { Analytics } from '@/components/analytics'
 import { Profile } from '@/components/profile'
 import { SessionHistory } from '@/components/session-history'
+import { HelpGuide } from '@/components/help-guide'
+import { OnboardingWelcome } from '@/components/onboarding-welcome'
 import { ensureProfile, getCurrentUser, getDashboardStatsFromSessions, getUserSessions } from '@/lib/sessions'
 import type { DashboardStats, Profile as UserProfile, SessionWithRounds } from '@/lib/types'
 
 type LoadState = 'loading' | 'ready' | 'error'
 type ThemeMode = 'dark' | 'light'
+const ONBOARDING_KEY = 'smartshooter-onboarding-v1'
 
 export default function SmartShooterApp() {
   const [activeTab, setActiveTab] = useState<Tab>('dashboard')
   const [themeMode, setThemeMode] = useState<ThemeMode>('dark')
+  const [showOnboarding, setShowOnboarding] = useState(false)
   const [loadState, setLoadState] = useState<LoadState>('loading')
   const [error, setError] = useState('')
   const [user, setUser] = useState<User | null>(null)
@@ -70,6 +74,28 @@ export default function SmartShooterApp() {
     document.documentElement.style.colorScheme = themeMode
     window.localStorage.setItem('smartshooter-theme', themeMode)
   }, [themeMode])
+
+  useEffect(() => {
+    if (loadState !== 'ready') return
+
+    const dismissed = window.localStorage.getItem(ONBOARDING_KEY) === 'dismissed'
+    setShowOnboarding(!dismissed && sessions.length === 0)
+  }, [loadState, sessions.length])
+
+  function dismissOnboarding() {
+    window.localStorage.setItem(ONBOARDING_KEY, 'dismissed')
+    setShowOnboarding(false)
+  }
+
+  function startFirstSession() {
+    dismissOnboarding()
+    setActiveTab('log')
+  }
+
+  function openGuide() {
+    dismissOnboarding()
+    setActiveTab('guide')
+  }
 
   return (
     <div className="min-h-screen bg-background mx-auto relative max-w-md md:max-w-3xl lg:max-w-4xl">
@@ -126,7 +152,13 @@ export default function SmartShooterApp() {
                 onLogSession={() => setActiveTab('log')}
               />
             )}
-            {activeTab === 'log' && <LogSession userId={user.uid} onSessionSaved={refreshData} />}
+            {activeTab === 'log' && (
+              <LogSession
+                userId={user.uid}
+                onSessionSaved={refreshData}
+                showFirstSessionGuide={sessions.length === 0}
+              />
+            )}
             {activeTab === 'history' && (
               <SessionHistory userId={user.uid} sessions={sessions} onSessionsChanged={refreshData} />
             )}
@@ -140,13 +172,28 @@ export default function SmartShooterApp() {
                 stats={stats}
                 themeMode={themeMode}
                 onThemeModeChange={setThemeMode}
+                onOpenGuide={() => setActiveTab('guide')}
                 onProfileUpdated={refreshData}
                 onSignedOut={() => (window.location.href = '/login')}
+              />
+            )}
+            {activeTab === 'guide' && (
+              <HelpGuide
+                onBack={() => setActiveTab('profile')}
+                onStartSession={() => setActiveTab('log')}
               />
             )}
           </main>
 
           <BottomNav activeTab={activeTab} onTabChange={setActiveTab} />
+
+          {showOnboarding && (
+            <OnboardingWelcome
+              onStart={startFirstSession}
+              onGuide={openGuide}
+              onDismiss={dismissOnboarding}
+            />
+          )}
         </>
       )}
     </div>

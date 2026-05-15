@@ -38,6 +38,7 @@ export function Profile({
   stats,
   themeMode,
   onThemeModeChange,
+  onOpenGuide,
   onProfileUpdated,
   onSignedOut,
 }: {
@@ -46,6 +47,7 @@ export function Profile({
   stats: DashboardStats
   themeMode: 'dark' | 'light'
   onThemeModeChange: (mode: 'dark' | 'light') => void
+  onOpenGuide: () => void
   onProfileUpdated: () => Promise<void>
   onSignedOut: () => void
 }) {
@@ -251,7 +253,13 @@ export function Profile({
           </SettingsRow>
 
           <SettingsRow label="About SmartShooter">
-            <ChevronRight className="w-4 h-4 text-muted-foreground" />
+            <button
+              onClick={onOpenGuide}
+              className="flex items-center gap-2 rounded-lg bg-secondary px-3 py-1.5 text-sm text-foreground"
+            >
+              <span className="text-xs">Guide</span>
+              <ChevronRight className="w-4 h-4 text-muted-foreground" />
+            </button>
           </SettingsRow>
 
           <SettingsRow label="Log Out">

@@ -469,11 +469,13 @@ export function LogSession({
   onSessionSaved,
   session,
   onCancel,
+  showFirstSessionGuide = false,
 }: {
   userId: string
   onSessionSaved: () => Promise<void>
   session?: SessionWithRounds
   onCancel?: () => void
+  showFirstSessionGuide?: boolean
 }) {
   const isEditing = Boolean(session)
   const [shotsPerSpot, setShotsPerSpot] = useState(() => getInitialShotsPerSpot(session))
@@ -638,6 +640,20 @@ export function LogSession({
           {isEditing ? 'Update this saved practice session' : 'Record your practice performance'}
         </p>
       </div>
+
+      {showFirstSessionGuide && !isEditing && (
+        <div className="px-5 mb-5">
+          <div className="premium-card rounded-card border p-4">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-primary">First Session Guide</p>
+            <h2 className="mt-1 text-lg font-bold text-foreground">One round is five spots.</h2>
+            <div className="mt-3 grid gap-2 text-sm text-muted-foreground">
+              <p><span className="font-semibold text-foreground">1.</span> Choose workout type and range.</p>
+              <p><span className="font-semibold text-foreground">2.</span> Set shots per spot.</p>
+              <p><span className="font-semibold text-foreground">3.</span> Enter makes for each spot, then save.</p>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="px-5 mb-5">
         <SectionHeader
