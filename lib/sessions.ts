@@ -332,7 +332,9 @@ export async function updateSessionWithRounds(sessionId: string, input: CreateSe
   const total_attempts = validRounds.reduce((sum, round) => sum + round.attempts, 0)
   const total_makes = validRounds.reduce((sum, round) => sum + round.makes, 0)
   const sessionRef = doc(db, 'sessions', sessionId)
-  const existingRounds = await getDocs(query(collection(db, 'rounds'), where('session_id', '==', sessionId)))
+  const existingRounds = await getDocs(
+    query(collection(db, 'rounds'), where('session_id', '==', sessionId), where('user_id', '==', input.userId)),
+  )
   const batch = writeBatch(db)
 
   batch.update(sessionRef, {
@@ -401,10 +403,16 @@ export function aggregateDashboardStats(sessions: SessionWithRounds[], weeklySho
   )
   stats.lastSessionAccuracy = Number(sortedDesc[0]?.accuracy ?? 0)
   stats.sessionsThisWeek = currentWeekSessions.length
-  stats.weeklyProgress = weeklyShotGoal > 0 ? Math.min(round1((stats.currentWeekShots / weeklyShotGoal) * 100), 100) : 0
+  stats.weeklyProgress = weeklyShotGoal > 0 ? round1((stats.currentWeekShots / weeklyShotGoal) * 100) : 0
 
   const dateSet = new Set(sessions.map((session) => session.session_date))
+  const yesterday = new Date(today.getTime() - DAY_MS)
   let cursor = new Date(today)
+
+  if (!dateSet.has(todayKey) && dateSet.has(toDateKey(yesterday))) {
+    cursor = yesterday
+  }
+
   while (dateSet.has(toDateKey(cursor))) {
     stats.currentStreak += 1
     cursor = new Date(cursor.getTime() - DAY_MS)

@@ -1,7 +1,7 @@
 'use client'
 
-import { useCallback, useState } from 'react'
-import { CheckCircle2, Copy, Plus, RotateCcw, Trash2, Target } from 'lucide-react'
+import { useCallback, useRef, useState } from 'react'
+import { Calendar, CheckCircle2, Copy, Plus, RotateCcw, Trash2, Target } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SectionHeader } from '@/components/ui/section-header'
@@ -416,6 +416,55 @@ function RangeSelector({
   )
 }
 
+function SessionDatePicker({
+  value,
+  onChange,
+}: {
+  value: string
+  onChange: (value: string) => void
+}) {
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  const openPicker = useCallback(() => {
+    const input = inputRef.current
+    if (!input) return
+
+    if (typeof input.showPicker === 'function') {
+      input.showPicker()
+      return
+    }
+
+    input.focus()
+  }, [])
+
+  return (
+    <div className="premium-card rounded-card border p-4">
+      <label htmlFor="session-date" className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+        Session Date
+      </label>
+      <div className="relative">
+        <input
+          ref={inputRef}
+          id="session-date"
+          type="date"
+          value={value}
+          onClick={openPicker}
+          onChange={(event) => onChange(event.target.value)}
+          className="w-full cursor-pointer rounded-xl border border-border bg-secondary px-3 py-3 pr-11 text-sm font-bold text-foreground [color-scheme:dark] focus:border-primary focus:outline-none"
+        />
+        <button
+          type="button"
+          onClick={openPicker}
+          className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground transition-colors hover:text-primary"
+          aria-label="Open session date calendar"
+        >
+          <Calendar className="size-4" />
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function SessionSavedReward({
   summary,
   onLogAnother,
@@ -423,6 +472,12 @@ function SessionSavedReward({
   summary: SavedSummary
   onLogAnother: () => void
 }) {
+  const sessionHighlights = [
+    summary.attempts >= 50 ? 'Volume Session' : null,
+    Number(summary.accuracy) >= 60 ? '60% Session' : null,
+    summary.rounds >= 3 ? 'Round Builder' : null,
+  ].filter((highlight): highlight is string => Boolean(highlight))
+
   return (
     <div className="flex min-h-[70vh] flex-col justify-center px-5 pb-24 pt-8">
       <div className="hero-surface rounded-[1.5rem] border p-5 text-center">
@@ -454,6 +509,17 @@ function SessionSavedReward({
           <Badge variant="analytics">{summary.range}</Badge>
           <Badge variant="outline">{summary.rounds} rounds</Badge>
         </div>
+
+        {sessionHighlights.length > 0 && (
+          <div className="mb-5 rounded-xl border border-border bg-secondary/70 p-3">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-primary">Session Badges</p>
+            <div className="mt-2 flex flex-wrap justify-center gap-2">
+              {sessionHighlights.map((highlight) => (
+                <Badge key={highlight} variant="default">{highlight}</Badge>
+              ))}
+            </div>
+          </div>
+        )}
 
         <Button onClick={onLogAnother} size="lg" className="w-full">
           <RotateCcw className="size-4" />
@@ -665,17 +731,7 @@ export function LogSession({
         <div className="flex flex-col gap-3">
           <TrainingTypeSelector selected={trainingType} onChange={setTrainingType} />
           <RangeSelector selected={sessionRange} onChange={updateSessionRange} />
-          <label className="premium-card block rounded-card border p-4">
-            <span className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-              Session Date
-            </span>
-            <input
-              type="date"
-              value={sessionDate}
-              onChange={(event) => setSessionDate(event.target.value)}
-              className="w-full rounded-xl border border-border bg-secondary px-3 py-3 text-sm font-bold text-foreground [color-scheme:dark] focus:border-primary focus:outline-none"
-            />
-          </label>
+          <SessionDatePicker value={sessionDate} onChange={setSessionDate} />
         </div>
       </div>
 

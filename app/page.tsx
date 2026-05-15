@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { User } from 'firebase/auth'
 import { BottomNav, type Tab } from '@/components/bottom-nav'
 import { Dashboard } from '@/components/dashboard'
@@ -10,6 +10,8 @@ import { Profile } from '@/components/profile'
 import { SessionHistory } from '@/components/session-history'
 import { HelpGuide } from '@/components/help-guide'
 import { OnboardingWelcome } from '@/components/onboarding-welcome'
+import { BadgeUnlockPopup } from '@/components/badges-panel'
+import { getEarnedBadges, type SmartBadge } from '@/lib/badges'
 import { ensureProfile, getCurrentUser, getDashboardStatsFromSessions, getUserSessions } from '@/lib/sessions'
 import type { DashboardStats, Profile as UserProfile, SessionWithRounds } from '@/lib/types'
 
@@ -27,6 +29,8 @@ export default function SmartShooterApp() {
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [sessions, setSessions] = useState<SessionWithRounds[]>([])
   const [stats, setStats] = useState<DashboardStats | null>(null)
+  const [unlockedBadges, setUnlockedBadges] = useState<SmartBadge[]>([])
+  const earnedBadgeIdsRef = useRef<Set<string> | null>(null)
 
   const refreshData = useCallback(async () => {
     try {
@@ -41,6 +45,16 @@ export default function SmartShooterApp() {
       const nextProfile = await ensureProfile(currentUser)
       const nextSessions = await getUserSessions(currentUser.uid)
       const nextStats = await getDashboardStatsFromSessions(currentUser.uid, nextSessions)
+      const nextEarnedBadges = getEarnedBadges(nextStats, nextSessions)
+      const nextEarnedBadgeIds = new Set(nextEarnedBadges.map((badge) => badge.id))
+
+      if (earnedBadgeIdsRef.current) {
+        const newlyUnlocked = nextEarnedBadges.filter((badge) => !earnedBadgeIdsRef.current?.has(badge.id))
+        if (newlyUnlocked.length > 0) {
+          setUnlockedBadges(newlyUnlocked)
+        }
+      }
+      earnedBadgeIdsRef.current = nextEarnedBadgeIds
 
       setUser(currentUser)
       setProfile(nextProfile)
@@ -170,6 +184,7 @@ export default function SmartShooterApp() {
                 user={user}
                 profile={profile}
                 stats={stats}
+                sessions={sessions}
                 themeMode={themeMode}
                 onThemeModeChange={setThemeMode}
                 onOpenGuide={() => setActiveTab('guide')}
@@ -194,6 +209,8 @@ export default function SmartShooterApp() {
               onDismiss={dismissOnboarding}
             />
           )}
+
+          <BadgeUnlockPopup badges={unlockedBadges} onClose={() => setUnlockedBadges([])} />
         </>
       )}
     </div>
