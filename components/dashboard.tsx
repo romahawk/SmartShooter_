@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { MetricCard } from '@/components/ui/metric-card'
 import { SectionHeader } from '@/components/ui/section-header'
+import { BadgesPreview } from '@/components/badges-panel'
 import type { DashboardStats, Profile, SessionWithRounds } from '@/lib/types'
 
 function formatSessionDate(value: string) {
@@ -153,8 +154,10 @@ export function Dashboard({
   const latest = sessions[0]
   const hasSessions = sessions.length > 0
   const shotsRemaining = Math.max(stats.weeklyShotGoal - stats.currentWeekShots, 0)
+  const extraShots = Math.max(stats.currentWeekShots - stats.weeklyShotGoal, 0)
+  const weeklyBarProgress = Math.min(stats.weeklyProgress, 100)
   const weeklyStatusText = stats.weeklyProgress >= 100
-    ? 'Weekly goal complete'
+    ? `Weekly goal exceeded by ${extraShots} shots`
     : `${shotsRemaining} shots to this week's goal`
   const weeklyStatus = stats.weeklyProgress >= 100
     ? 'Weekly goal complete'
@@ -179,7 +182,7 @@ export function Dashboard({
             <p className="text-3xl font-bold font-mono text-primary">{Math.round(stats.weeklyProgress)}%</p>
           </div>
           <div className="h-3 overflow-hidden rounded-full bg-secondary ring-1 ring-border">
-            <div className="h-full rounded-full bg-primary shadow-primary-glow transition-all" style={{ width: `${stats.weeklyProgress}%` }} />
+            <div className="h-full rounded-full bg-primary shadow-primary-glow transition-all" style={{ width: `${weeklyBarProgress}%` }} />
           </div>
         </div>
       </div>
@@ -214,6 +217,8 @@ export function Dashboard({
         <MetricCard label="Hot Zone" value={stats.bestZone ?? 'None yet'} tone="success" icon={<Award className="w-4 h-4" />} />
         <MetricCard label="Focus Zone" value={stats.weakestZone ?? 'None yet'} tone="warning" icon={<TrendingDown className="w-4 h-4" />} />
       </div>
+
+      {hasSessions && <BadgesPreview stats={stats} sessions={sessions} />}
 
       {latest && (
         <div className="px-5 mb-5">

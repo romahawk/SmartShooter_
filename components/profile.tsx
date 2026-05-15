@@ -6,8 +6,9 @@ import { User, Settings, Moon, Sun, ChevronRight, Flame, Calendar, Target, LogOu
 import { signOut as firebaseSignOut } from 'firebase/auth'
 import { getFirebaseAuth } from '@/lib/firebase/client'
 import { updateWeeklyShotGoal } from '@/lib/sessions'
+import { BadgesGrid } from '@/components/badges-panel'
 import { Button } from '@/components/ui/button'
-import type { DashboardStats, Profile as UserProfile } from '@/lib/types'
+import type { DashboardStats, Profile as UserProfile, SessionWithRounds } from '@/lib/types'
 
 function StatBlock({ icon, label, value }: { icon: React.ReactNode; label: string; value: string | number }) {
   return (
@@ -36,6 +37,7 @@ export function Profile({
   user,
   profile,
   stats,
+  sessions,
   themeMode,
   onThemeModeChange,
   onOpenGuide,
@@ -45,6 +47,7 @@ export function Profile({
   user: FirebaseUser
   profile: UserProfile | null
   stats: DashboardStats
+  sessions: SessionWithRounds[]
   themeMode: 'dark' | 'light'
   onThemeModeChange: (mode: 'dark' | 'light') => void
   onOpenGuide: () => void
@@ -58,6 +61,8 @@ export function Profile({
   const [goalMessage, setGoalMessage] = useState('')
   const [error, setError] = useState('')
   const goalProgress = stats.weeklyProgress
+  const goalBarProgress = Math.min(goalProgress, 100)
+  const extraShots = Math.max(stats.currentWeekShots - stats.weeklyShotGoal, 0)
   const displayName = profile?.full_name || user.email?.split('@')[0] || 'SmartShooter Athlete'
   const initials = displayName
     .split(' ')
@@ -144,17 +149,19 @@ export function Profile({
               Weekly Goal
             </h3>
             <span className="text-xs font-mono text-muted-foreground">
-              {stats.currentWeekShots} / {stats.weeklyShotGoal}
+              {stats.currentWeekShots} / {stats.weeklyShotGoal} - {Math.round(goalProgress)}%
             </span>
           </div>
           <div className="w-full h-2.5 bg-secondary rounded-full overflow-hidden">
             <div
               className="h-full bg-primary rounded-full shadow-primary-glow transition-all duration-500"
-              style={{ width: `${goalProgress}%` }}
+              style={{ width: `${goalBarProgress}%` }}
             />
           </div>
           <p className="text-xs text-primary font-semibold mt-2">
-            {goalProgress >= 100 ? 'Goal exceeded' : `${Math.max(stats.weeklyShotGoal - stats.currentWeekShots, 0)} shots remaining`}
+            {goalProgress >= 100
+              ? `Goal exceeded: ${Math.round(goalProgress)}% (+${extraShots} shots)`
+              : `${Math.max(stats.weeklyShotGoal - stats.currentWeekShots, 0)} shots remaining`}
           </p>
         </div>
       </div>
@@ -216,6 +223,8 @@ export function Profile({
         <StatBlock icon={<Calendar className="w-4 h-4" />} label="Weekly Volume" value={stats.currentWeekShots} />
         <StatBlock icon={<Target className="w-4 h-4" />} label="Weekly Goal" value={stats.weeklyShotGoal} />
       </div>
+
+      <BadgesGrid stats={stats} sessions={sessions} />
 
       {/* Settings */}
       <div className="px-5">
