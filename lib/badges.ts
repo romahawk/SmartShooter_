@@ -1,4 +1,5 @@
 import type { DashboardStats, SessionWithRounds } from '@/lib/types'
+import { getFiveHundredShotWeekChallenge } from '@/lib/challenges'
 
 export type BadgeTone = 'primary' | 'analytics' | 'success' | 'warning'
 export type BadgeCategory = 'Consistency' | 'Volume' | 'Accuracy' | 'Zones' | 'Growth'
@@ -63,6 +64,7 @@ export function getSmartBadges(stats: DashboardStats, sessions: SessionWithRound
   const bestQualifiedZoneAccuracy = getBestQualifiedZoneAccuracy(stats)
   const balancedZoneCount = getBalancedZoneCount(stats)
   const recentImprovement = getRecentImprovement(sessions)
+  const fiveHundredShotWeek = getFiveHundredShotWeekChallenge(sessions, null)
 
   return [
     createBadge({
@@ -100,6 +102,15 @@ export function getSmartBadges(stats: DashboardStats, sessions: SessionWithRound
       tone: 'primary',
       current: stats.currentWeekShots,
       target: stats.weeklyShotGoal,
+    }),
+    createBadge({
+      id: 'challenge-500-shot-week',
+      title: '500-Shot Week',
+      description: 'Complete the weekly SmartShooter challenge.',
+      category: 'Volume',
+      tone: 'primary',
+      current: fiveHundredShotWeek.totalAttempts,
+      target: fiveHundredShotWeek.goal,
     }),
     createBadge({
       id: 'five-hundred-shots',

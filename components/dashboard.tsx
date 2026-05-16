@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { MetricCard } from '@/components/ui/metric-card'
 import { SectionHeader } from '@/components/ui/section-header'
 import { BadgesPreview } from '@/components/badges-panel'
+import { Challenge500ShotWeek } from '@/components/challenge-500-shot-week'
 import type { DashboardStats, Profile, SessionWithRounds } from '@/lib/types'
 
 function formatSessionDate(value: string) {
@@ -204,6 +205,8 @@ export function Dashboard({
       )}
 
       <TodayFocus stats={stats} hasSessions={hasSessions} onLogSession={onLogSession} />
+
+      <Challenge500ShotWeek profile={profile} sessions={sessions} onLogSession={onLogSession} />
 
       <div className="px-5 mb-3">
         <SectionHeader title="Performance Snapshot" description="Your core shooting numbers at a glance." />
