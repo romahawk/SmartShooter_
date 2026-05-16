@@ -12,7 +12,8 @@ import {
   writeBatch,
   where,
 } from 'firebase/firestore'
-import { getFirebaseAuth, getFirebaseDb } from '@/lib/firebase/client'
+import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage'
+import { getFirebaseAuth, getFirebaseDb, getFirebaseStorage } from '@/lib/firebase/client'
 import { RANGES, ZONES } from '@/lib/data'
 import type {
   ActivityDay,
@@ -20,6 +21,7 @@ import type {
   DashboardStats,
   Profile,
   SessionProof,
+  SessionProofScreenshot,
   Round,
   Session,
   SessionWithRounds,
@@ -30,6 +32,9 @@ import type {
 } from '@/lib/types'
 
 const DAY_MS = 24 * 60 * 60 * 1000
+const MAX_PROOF_SCREENSHOTS = 3
+const PROOF_IMAGE_MAX_DIMENSION = 1440
+const PROOF_IMAGE_QUALITY = 0.76
 
 function round1(value: number) {
   return Number(value.toFixed(1))
@@ -94,10 +99,22 @@ function getEmptyProof(): SessionProof {
     status: 'none',
     url: null,
     platform: null,
+    screenshots: [],
     submittedAt: null,
     verifiedAt: null,
+    verifiedBy: null,
     rejectionReason: null,
   }
+}
+
+function getProofLevel(proof: Pick<SessionProof, 'url' | 'screenshots'>): SessionProof['level'] {
+  if (proof.screenshots.length > 0) return 'screenshots'
+  if (proof.url) return 'external_link'
+  return 'basic'
+}
+
+function getProofStatus(proof: Pick<SessionProof, 'url' | 'screenshots'>): SessionProof['status'] {
+  return proof.url || proof.screenshots.length > 0 ? 'submitted' : 'none'
 }
 
 function mapProofStatusToVerificationStatus(status: SessionProof['status']): Session['verification_status'] {
@@ -119,19 +136,48 @@ function normalizeProof(value: unknown, verificationStatus: unknown): SessionPro
     return fallback
   }
 
-  const level = readString(proof.level, fallback.level) === 'external_link' ? 'external_link' : 'basic'
+  const rawLevel = readString(proof.level, fallback.level)
+  const level: SessionProof['level'] =
+    rawLevel === 'screenshots' || rawLevel === 'external_link' ? rawLevel : 'basic'
   const rawStatus = readString(proof.status, fallback.status)
   const status: SessionProof['status'] =
     rawStatus === 'submitted' || rawStatus === 'verified' || rawStatus === 'rejected' ? rawStatus : 'none'
+  const rawScreenshots = Array.isArray(proof.screenshots) ? proof.screenshots : []
+  const screenshots = rawScreenshots.map((item) => normalizeProofScreenshot(item)).filter(Boolean) as SessionProofScreenshot[]
 
   return {
-    level: status === 'none' ? 'basic' : level,
+    level: status === 'none' ? 'basic' : screenshots.length > 0 ? 'screenshots' : level,
     status,
     url: readNullableString(proof.url),
     platform: readNullableString(proof.platform),
+    screenshots,
     submittedAt: proof.submittedAt ? timestampToIso(proof.submittedAt) : null,
     verifiedAt: proof.verifiedAt ? timestampToIso(proof.verifiedAt) : null,
+    verifiedBy: readNullableString(proof.verifiedBy),
     rejectionReason: readNullableString(proof.rejectionReason),
+  }
+}
+
+function normalizeProofScreenshot(value: unknown): SessionProofScreenshot | null {
+  const screenshot = readRecord(value)
+  if (!screenshot) return null
+
+  const id = readString(screenshot.id)
+  const url = readString(screenshot.url)
+  const storagePath = readString(screenshot.storagePath)
+  const fileName = readString(screenshot.fileName)
+  const contentType = readString(screenshot.contentType, 'image/webp')
+
+  if (!id || !url || !storagePath || !fileName) return null
+
+  return {
+    id,
+    url,
+    storagePath,
+    fileName,
+    sizeBytes: readNumber(screenshot.sizeBytes),
+    contentType,
+    uploadedAt: screenshot.uploadedAt ? timestampToIso(screenshot.uploadedAt) : nowIso(),
   }
 }
 
@@ -141,8 +187,10 @@ function proofForFirestore(proof: SessionProof) {
     status: proof.status,
     url: proof.url,
     platform: proof.platform,
+    screenshots: proof.screenshots,
     submittedAt: proof.submittedAt,
     verifiedAt: proof.verifiedAt,
+    verifiedBy: proof.verifiedBy,
     rejectionReason: proof.rejectionReason,
   }
 }
@@ -472,12 +520,14 @@ export async function submitSessionProofLink(session: SessionWithRounds, urlValu
   const platform = detectProofPlatform(trimmedUrl)
   const submittedAt = nowIso()
   const proof: SessionProof = {
-    level: 'external_link',
+    ...session.proof,
+    level: session.proof.screenshots.length > 0 ? 'screenshots' : 'external_link',
     status: 'submitted',
     url: url.toString(),
     platform,
     submittedAt,
     verifiedAt: null,
+    verifiedBy: null,
     rejectionReason: null,
   }
 
@@ -492,7 +542,152 @@ export async function submitSessionProofLink(session: SessionWithRounds, urlValu
 }
 
 export async function removeSessionProofLink(session: SessionWithRounds) {
-  const proof = getEmptyProof()
+  const proof: SessionProof = {
+    ...session.proof,
+    level: session.proof.screenshots.length > 0 ? 'screenshots' : 'basic',
+    status: session.proof.screenshots.length > 0 ? 'submitted' : 'none',
+    url: null,
+    platform: null,
+    submittedAt: session.proof.screenshots.length > 0 ? session.proof.submittedAt ?? nowIso() : null,
+    verifiedAt: null,
+    verifiedBy: null,
+    rejectionReason: null,
+  }
+  const db = getFirebaseDb()
+
+  await updateDoc(doc(db, 'sessions', session.id), {
+    proof: proofForFirestore(proof),
+    verification_status: mapProofStatusToVerificationStatus(proof.status),
+    updated_at: serverTimestamp(),
+  })
+
+  return proof
+}
+
+function createProofImageId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+
+  return `${Date.now()}-${Math.random().toString(16).slice(2)}`
+}
+
+function getProofFileName(index: number) {
+  return `proof-${index + 1}.webp`
+}
+
+async function compressProofImage(file: File) {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Only image files can be uploaded as proof.')
+  }
+
+  const imageBitmap = await createImageBitmap(file)
+  const scale = Math.min(1, PROOF_IMAGE_MAX_DIMENSION / Math.max(imageBitmap.width, imageBitmap.height))
+  const width = Math.max(1, Math.round(imageBitmap.width * scale))
+  const height = Math.max(1, Math.round(imageBitmap.height * scale))
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+
+  const context = canvas.getContext('2d')
+  if (!context) {
+    imageBitmap.close()
+    throw new Error('Image compression is unavailable in this browser.')
+  }
+
+  context.drawImage(imageBitmap, 0, 0, width, height)
+  imageBitmap.close()
+
+  return await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob)
+      else reject(new Error('Unable to compress this proof image.'))
+    }, 'image/webp', PROOF_IMAGE_QUALITY)
+  })
+}
+
+export async function uploadSessionProofScreenshots(session: SessionWithRounds, files: File[]) {
+  const remainingSlots = MAX_PROOF_SCREENSHOTS - session.proof.screenshots.length
+  const selectedFiles = files.slice(0, remainingSlots)
+
+  if (remainingSlots <= 0) {
+    throw new Error('Each session can have up to 3 proof screenshots.')
+  }
+  if (selectedFiles.length === 0) {
+    throw new Error('Choose at least one proof image.')
+  }
+
+  const storage = getFirebaseStorage()
+  const uploadedAt = nowIso()
+  const uploadedScreenshots: SessionProofScreenshot[] = []
+
+  for (const [index, file] of selectedFiles.entries()) {
+    const id = createProofImageId()
+    const fileName = getProofFileName(session.proof.screenshots.length + index)
+    const storagePath = `proofs/${session.user_id}/${session.id}/${id}.webp`
+    const imageBlob = await compressProofImage(file)
+    const imageRef = ref(storage, storagePath)
+
+    await uploadBytes(imageRef, imageBlob, {
+      contentType: 'image/webp',
+      customMetadata: {
+        sessionId: session.id,
+        originalFileName: file.name,
+      },
+    })
+
+    const url = await getDownloadURL(imageRef)
+    uploadedScreenshots.push({
+      id,
+      url,
+      storagePath,
+      fileName,
+      sizeBytes: imageBlob.size,
+      contentType: 'image/webp',
+      uploadedAt,
+    })
+  }
+
+  const screenshots = [...session.proof.screenshots, ...uploadedScreenshots].slice(0, MAX_PROOF_SCREENSHOTS)
+  const proof: SessionProof = {
+    ...session.proof,
+    level: 'screenshots',
+    status: 'submitted',
+    screenshots,
+    submittedAt: session.proof.submittedAt ?? uploadedAt,
+    verifiedAt: null,
+    verifiedBy: null,
+    rejectionReason: null,
+  }
+  const db = getFirebaseDb()
+
+  await updateDoc(doc(db, 'sessions', session.id), {
+    proof: proofForFirestore(proof),
+    verification_status: mapProofStatusToVerificationStatus(proof.status),
+    updated_at: serverTimestamp(),
+  })
+
+  return proof
+}
+
+export async function removeSessionProofScreenshot(session: SessionWithRounds, screenshotId: string) {
+  const target = session.proof.screenshots.find((screenshot) => screenshot.id === screenshotId)
+  if (!target) return session.proof
+
+  const storage = getFirebaseStorage()
+  await deleteObject(ref(storage, target.storagePath)).catch(() => undefined)
+
+  const screenshots = session.proof.screenshots.filter((screenshot) => screenshot.id !== screenshotId)
+  const proof: SessionProof = {
+    ...session.proof,
+    level: getProofLevel({ url: session.proof.url, screenshots }),
+    status: getProofStatus({ url: session.proof.url, screenshots }),
+    screenshots,
+    submittedAt: session.proof.url || screenshots.length > 0 ? session.proof.submittedAt ?? nowIso() : null,
+    verifiedAt: null,
+    verifiedBy: null,
+    rejectionReason: null,
+  }
   const db = getFirebaseDb()
 
   await updateDoc(doc(db, 'sessions', session.id), {

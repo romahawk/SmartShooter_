@@ -1,15 +1,27 @@
 import type { Range, TrainingType, Zone } from '@/lib/data'
 
-export type ProofLevel = 'basic' | 'external_link'
+export type ProofLevel = 'basic' | 'external_link' | 'screenshots'
 export type ProofStatus = 'none' | 'submitted' | 'verified' | 'rejected'
+
+export interface SessionProofScreenshot {
+  id: string
+  url: string
+  storagePath: string
+  fileName: string
+  sizeBytes: number
+  contentType: string
+  uploadedAt: string
+}
 
 export interface SessionProof {
   level: ProofLevel
   status: ProofStatus
   url: string | null
   platform: string | null
+  screenshots: SessionProofScreenshot[]
   submittedAt: string | null
   verifiedAt: string | null
+  verifiedBy: string | null
   rejectionReason: string | null
 }
 

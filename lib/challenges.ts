@@ -63,7 +63,7 @@ function getProfileDisplayName(profile: Profile | null) {
 function getProofSummary(sessions: SessionWithRounds[]) {
   const proofSubmittedSessions = sessions.filter((session) => session.proof.status === 'submitted').length
   const verifiedSessions = sessions.filter((session) => session.proof.status === 'verified').length
-  const externalProofSessions = sessions.filter((session) => session.proof.level === 'external_link').length
+  const externalProofSessions = sessions.filter((session) => session.proof.level !== 'basic').length
 
   let proofStatus: ChallengeParticipant['proofStatus'] = 'none'
   if (verifiedSessions > 0 && proofSubmittedSessions === 0) proofStatus = 'verified'
