@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { CalendarDays, ChevronRight, Crosshair, ExternalLink, Flame, Link, Pencil, Share2, ShieldCheck, Trash2, Trophy } from 'lucide-react'
+import { CalendarDays, ChevronRight, Crosshair, ExternalLink, Flame, Images, Link, Pencil, Share2, ShieldCheck, Trash2, Trophy, Upload, X } from 'lucide-react'
 import { LogSession } from '@/components/log-session'
 import { ShareableSessionCardPanel } from '@/components/shareable-session-card'
 import {
@@ -23,7 +23,13 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ZONES } from '@/lib/data'
-import { deleteSessionWithRounds, removeSessionProofLink, submitSessionProofLink } from '@/lib/sessions'
+import {
+  deleteSessionWithRounds,
+  removeSessionProofLink,
+  removeSessionProofScreenshot,
+  submitSessionProofLink,
+  uploadSessionProofScreenshots,
+} from '@/lib/sessions'
 import type { DashboardStats, ProofStatus, Round, SessionProof, SessionWithRounds } from '@/lib/types'
 
 function formatLongDate(value: string) {
@@ -47,6 +53,12 @@ function getProofBadgeVariant(status: ProofStatus) {
   if (status === 'verified') return 'success'
   if (status === 'rejected') return 'destructive'
   return 'outline'
+}
+
+function getProofLevelLabel(level: SessionProof['level']) {
+  if (level === 'screenshots') return 'Screenshots'
+  if (level === 'external_link') return 'Link'
+  return 'Basic'
 }
 
 function getSessionRanges(rounds: Round[]) {
@@ -159,10 +171,12 @@ function ProofLinkPanel({
 }) {
   const [url, setUrl] = useState(session.proof.url ?? '')
   const [isSaving, setIsSaving] = useState(false)
+  const [isUploading, setIsUploading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const proof = session.proof
   const hasProofLink = Boolean(proof.url)
+  const remainingScreenshots = Math.max(3 - proof.screenshots.length, 0)
 
   useEffect(() => {
     setUrl(session.proof.url ?? '')
@@ -203,6 +217,39 @@ function ProofLinkPanel({
     }
   }
 
+  async function uploadScreenshots(files: FileList | null) {
+    if (!files?.length) return
+    setIsUploading(true)
+    setError('')
+    setSuccess('')
+
+    try {
+      const nextProof = await uploadSessionProofScreenshots(session, Array.from(files))
+      await onProofChanged(nextProof)
+      setSuccess('Proof screenshots uploaded.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to upload proof screenshots.')
+    } finally {
+      setIsUploading(false)
+    }
+  }
+
+  async function removeScreenshot(screenshotId: string) {
+    setIsUploading(true)
+    setError('')
+    setSuccess('')
+
+    try {
+      const nextProof = await removeSessionProofScreenshot(session, screenshotId)
+      await onProofChanged(nextProof)
+      setSuccess('Proof screenshot removed.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to remove this screenshot.')
+    } finally {
+      setIsUploading(false)
+    }
+  }
+
   return (
     <div className="premium-card mb-4 rounded-xl border p-4">
       <div className="mb-3 flex items-start justify-between gap-3">
@@ -216,7 +263,7 @@ function ProofLinkPanel({
             External links keep proof lightweight while preserving public trust.
           </p>
         </div>
-        <Badge variant={getProofBadgeVariant(proof.status)}>{proof.level === 'external_link' ? 'Link' : 'Basic'}</Badge>
+        <Badge variant={getProofBadgeVariant(proof.status)}>{getProofLevelLabel(proof.level)}</Badge>
       </div>
 
       {hasProofLink && (
@@ -267,8 +314,76 @@ function ProofLinkPanel({
         )}
       </div>
 
-      {(error || success) && (
-        <p className={`mt-3 text-xs ${error ? 'text-destructive' : 'text-primary'}`}>{error || success}</p>
+      <div className="mt-4 border-t border-border pt-4">
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div>
+            <div className="mb-2 flex items-center gap-2 text-primary">
+              <Images className="size-4" />
+              <p className="text-[10px] font-bold uppercase tracking-widest">Screenshot Proof</p>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Add up to 3 compressed images. No heavy video uploads.
+            </p>
+          </div>
+          <Badge variant="outline">{proof.screenshots.length} / 3</Badge>
+        </div>
+
+        {proof.screenshots.length > 0 && (
+          <div className="mb-3 grid grid-cols-3 gap-2">
+            {proof.screenshots.map((screenshot) => (
+              <div key={screenshot.id} className="group relative aspect-square overflow-hidden rounded-xl border border-border bg-secondary">
+                <a href={screenshot.url} target="_blank" rel="noreferrer" aria-label={`Open ${screenshot.fileName}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={screenshot.url} alt={screenshot.fileName} className="h-full w-full object-cover" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => removeScreenshot(screenshot.id)}
+                  disabled={isUploading}
+                  className="absolute right-1.5 top-1.5 flex size-7 items-center justify-center rounded-full bg-black/75 text-white shadow-card transition-colors hover:bg-destructive"
+                  aria-label={`Remove ${screenshot.fileName}`}
+                >
+                  <X className="size-3.5" />
+                </button>
+                <div className="absolute inset-x-0 bottom-0 bg-black/70 px-2 py-1 text-[9px] font-bold text-white">
+                  {Math.round(screenshot.sizeBytes / 1024)}KB
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <label className={`flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border bg-secondary/50 px-4 py-4 text-center transition-colors hover:border-primary/50 ${remainingScreenshots === 0 ? 'pointer-events-none opacity-50' : ''}`}>
+          <Upload className="mb-2 size-5 text-primary" />
+          <span className="text-sm font-bold text-foreground">
+            {remainingScreenshots === 0 ? 'Screenshot limit reached' : 'Upload screenshots'}
+          </span>
+          <span className="mt-1 text-xs text-muted-foreground">
+            JPG, PNG, HEIC, or WebP. Compressed before upload.
+          </span>
+          <input
+            type="file"
+            accept="image/*"
+            multiple
+            disabled={remainingScreenshots === 0 || isUploading}
+            onChange={(event) => {
+              uploadScreenshots(event.target.files)
+              event.target.value = ''
+            }}
+            className="sr-only"
+          />
+        </label>
+        {remainingScreenshots > 0 && (
+          <p className="mt-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+            {remainingScreenshots} upload {remainingScreenshots === 1 ? 'slot' : 'slots'} left
+          </p>
+        )}
+      </div>
+
+      {(isUploading || error || success) && (
+        <p className={`mt-3 text-xs ${error ? 'text-destructive' : 'text-primary'}`}>
+          {isUploading ? 'Processing images...' : error || success}
+        </p>
       )}
     </div>
   )

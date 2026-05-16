@@ -44,12 +44,15 @@ service cloud.firestore {
 
     function validProofData() {
       return request.resource.data.proof is map
-        && request.resource.data.proof.level in ['basic', 'external_link']
+        && request.resource.data.proof.level in ['basic', 'external_link', 'screenshots']
         && request.resource.data.proof.status in ['none', 'submitted', 'verified', 'rejected']
         && validNullableString(request.resource.data.proof.url)
         && validNullableString(request.resource.data.proof.platform)
+        && request.resource.data.proof.screenshots is list
+        && request.resource.data.proof.screenshots.size() <= 3
         && validNullableString(request.resource.data.proof.submittedAt)
         && validNullableString(request.resource.data.proof.verifiedAt)
+        && validNullableString(request.resource.data.proof.verifiedBy)
         && validNullableString(request.resource.data.proof.rejectionReason)
         && (
           request.resource.data.proof.status != 'none'
@@ -57,17 +60,26 @@ service cloud.firestore {
             request.resource.data.proof.level == 'basic'
             && request.resource.data.proof.url == null
             && request.resource.data.proof.platform == null
+            && request.resource.data.proof.screenshots.size() == 0
           )
         )
         && (
           request.resource.data.proof.status != 'submitted'
           || (
-            request.resource.data.proof.level == 'external_link'
-            && request.resource.data.proof.url is string
-            && request.resource.data.proof.url.size() > 0
-            && request.resource.data.proof.platform is string
-            && request.resource.data.proof.platform.size() > 0
-            && request.resource.data.proof.submittedAt is string
+            request.resource.data.proof.submittedAt is string
+            && (
+              (
+                request.resource.data.proof.level == 'external_link'
+                && request.resource.data.proof.url is string
+                && request.resource.data.proof.url.size() > 0
+                && request.resource.data.proof.platform is string
+                && request.resource.data.proof.platform.size() > 0
+              )
+              || (
+                request.resource.data.proof.level == 'screenshots'
+                && request.resource.data.proof.screenshots.size() > 0
+              )
+            )
           )
         );
     }

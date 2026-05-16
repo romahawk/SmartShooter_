@@ -1,0 +1,23 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isProofImage() {
+      return request.resource != null
+        && request.resource.size < 750 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    match /proofs/{userId}/{sessionId}/{fileName} {
+      allow read, delete: if signedIn() && request.auth.uid == userId;
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && isProofImage();
+      allow update: if false;
+    }
+  }
+}
