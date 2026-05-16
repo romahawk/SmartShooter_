@@ -176,7 +176,12 @@ export default function SmartShooterApp() {
               />
             )}
             {activeTab === 'history' && (
-              <SessionHistory userId={user.uid} sessions={sessions} stats={stats} onSessionsChanged={refreshData} />
+              <SessionHistory
+                userId={user.uid}
+                sessions={sessions}
+                stats={stats}
+                onSessionsChanged={() => refreshData({ showLoading: false })}
+              />
             )}
             {activeTab === 'analytics' && (
               <Analytics stats={stats} sessions={sessions} hasSessions={sessions.length > 0} />

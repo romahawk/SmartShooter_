@@ -1,7 +1,7 @@
 'use client'
 
-import { useState } from 'react'
-import { CalendarDays, ChevronRight, Crosshair, Flame, Pencil, Share2, Trash2, Trophy } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { CalendarDays, ChevronRight, Crosshair, ExternalLink, Flame, Link, Pencil, Share2, ShieldCheck, Trash2, Trophy } from 'lucide-react'
 import { LogSession } from '@/components/log-session'
 import { ShareableSessionCardPanel } from '@/components/shareable-session-card'
 import {
@@ -20,9 +20,11 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { ZONES } from '@/lib/data'
-import { deleteSessionWithRounds } from '@/lib/sessions'
-import type { DashboardStats, Round, SessionWithRounds } from '@/lib/types'
+import { deleteSessionWithRounds, removeSessionProofLink, submitSessionProofLink } from '@/lib/sessions'
+import type { DashboardStats, ProofStatus, Round, SessionProof, SessionWithRounds } from '@/lib/types'
 
 function formatLongDate(value: string) {
   return new Date(`${value}T00:00:00`).toLocaleDateString('en-US', {
@@ -31,6 +33,20 @@ function formatLongDate(value: string) {
     day: 'numeric',
     year: 'numeric',
   })
+}
+
+function getProofStatusLabel(status: ProofStatus) {
+  if (status === 'submitted') return 'Proof submitted'
+  if (status === 'verified') return 'Verified'
+  if (status === 'rejected') return 'Proof rejected'
+  return 'Logged'
+}
+
+function getProofBadgeVariant(status: ProofStatus) {
+  if (status === 'submitted') return 'analytics'
+  if (status === 'verified') return 'success'
+  if (status === 'rejected') return 'destructive'
+  return 'outline'
 }
 
 function getSessionRanges(rounds: Round[]) {
@@ -95,6 +111,7 @@ function SessionRow({
 }) {
   const roundCount = groupSessionRounds(session.rounds).length
   const rangeLabel = formatSessionRanges(session.rounds)
+  const proofStatus = session.proof.status
 
   return (
     <button
@@ -106,6 +123,7 @@ function SessionRow({
           <div className="mb-1 flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-bold text-foreground">{session.training_type}</h2>
             <Badge variant="analytics">{rangeLabel}</Badge>
+            <Badge variant={getProofBadgeVariant(proofStatus)}>{getProofStatusLabel(proofStatus)}</Badge>
           </div>
           <p className="text-xs text-muted-foreground">{formatLongDate(session.session_date)}</p>
         </div>
@@ -132,16 +150,142 @@ function SessionRow({
   )
 }
 
+function ProofLinkPanel({
+  session,
+  onProofChanged,
+}: {
+  session: SessionWithRounds
+  onProofChanged: (proof: SessionProof) => Promise<void>
+}) {
+  const [url, setUrl] = useState(session.proof.url ?? '')
+  const [isSaving, setIsSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+  const proof = session.proof
+  const hasProofLink = Boolean(proof.url)
+
+  useEffect(() => {
+    setUrl(session.proof.url ?? '')
+    setError('')
+    setSuccess('')
+  }, [session.id, session.proof.url])
+
+  async function submitProof() {
+    setIsSaving(true)
+    setError('')
+    setSuccess('')
+
+    try {
+      const nextProof = await submitSessionProofLink(session, url)
+      await onProofChanged(nextProof)
+      setSuccess('Proof link submitted.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to submit this proof link.')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  async function removeProof() {
+    setIsSaving(true)
+    setError('')
+    setSuccess('')
+
+    try {
+      const nextProof = await removeSessionProofLink(session)
+      setUrl('')
+      await onProofChanged(nextProof)
+      setSuccess('Proof link removed.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to remove this proof link.')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  return (
+    <div className="premium-card mb-4 rounded-xl border p-4">
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div>
+          <div className="mb-2 flex items-center gap-2 text-primary">
+            <ShieldCheck className="size-4" />
+            <p className="text-[10px] font-bold uppercase tracking-widest">Proof Status</p>
+          </div>
+          <h3 className="text-base font-bold text-foreground">{getProofStatusLabel(proof.status)}</h3>
+          <p className="mt-1 text-xs text-muted-foreground">
+            External links keep proof lightweight while preserving public trust.
+          </p>
+        </div>
+        <Badge variant={getProofBadgeVariant(proof.status)}>{proof.level === 'external_link' ? 'Link' : 'Basic'}</Badge>
+      </div>
+
+      {hasProofLink && (
+        <a
+          href={proof.url ?? undefined}
+          target="_blank"
+          rel="noreferrer"
+          className="mb-3 flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border bg-secondary/70 px-3 py-3 text-sm transition-colors hover:border-border-strong"
+        >
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+              {proof.platform ?? 'External Link'}
+            </p>
+            <p className="truncate font-medium text-foreground">{proof.url}</p>
+          </div>
+          <ExternalLink className="size-4 shrink-0 text-muted-foreground" />
+        </a>
+      )}
+
+      {proof.status === 'rejected' && proof.rejectionReason && (
+        <div className="mb-3 rounded-xl border border-destructive/25 bg-destructive/10 p-3 text-sm text-destructive">
+          {proof.rejectionReason}
+        </div>
+      )}
+
+      <label className="block">
+        <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+          Proof URL
+        </span>
+        <Input
+          type="url"
+          value={url}
+          onChange={(event) => setUrl(event.target.value)}
+          placeholder="https://instagram.com/reel/..."
+          className="h-11 rounded-xl bg-secondary"
+        />
+      </label>
+
+      <div className="mt-3 flex gap-2">
+        <Button onClick={submitProof} disabled={isSaving || url.trim().length === 0} className="flex-1">
+          <Link className="size-4" />
+          {hasProofLink ? 'Update Proof' : 'Submit Proof'}
+        </Button>
+        {hasProofLink && (
+          <Button onClick={removeProof} disabled={isSaving} variant="secondary">
+            Remove
+          </Button>
+        )}
+      </div>
+
+      {(error || success) && (
+        <p className={`mt-3 text-xs ${error ? 'text-destructive' : 'text-primary'}`}>{error || success}</p>
+      )}
+    </div>
+  )
+}
+
 function SessionDetail({
   session,
   stats,
   onEdit,
   onDelete,
+  onProofChanged,
 }: {
   session: SessionWithRounds
   stats?: DashboardStats
   onEdit: () => void
   onDelete: () => void
+  onProofChanged: (proof: SessionProof) => Promise<void>
 }) {
   const [showShareCard, setShowShareCard] = useState(false)
   const groupedRounds = groupSessionRounds(session.rounds)
@@ -172,6 +316,7 @@ function SessionDetail({
             <Badge key={range} variant="analytics">{range}</Badge>
           ))}
           <Badge variant="outline">{groupedRounds.length} rounds</Badge>
+          <Badge variant={getProofBadgeVariant(session.proof.status)}>{getProofStatusLabel(session.proof.status)}</Badge>
         </div>
       </div>
 
@@ -250,6 +395,8 @@ function SessionDetail({
         </div>
       )}
 
+      <ProofLinkPanel session={session} onProofChanged={onProofChanged} />
+
       <div className="flex flex-col gap-3">
         {groupedRounds.map((round) => {
           const accuracy = round.attempts > 0 ? Math.round((round.makes / round.attempts) * 1000) / 10 : 0
@@ -326,6 +473,26 @@ export function SessionHistory({
     setSelectedSession(null)
   }
 
+  async function handleProofChanged(proof: SessionProof) {
+    setSelectedSession((current) => {
+      if (!current) return current
+
+      return {
+        ...current,
+        proof,
+        verification_status:
+          proof.status === 'submitted'
+            ? 'proof_added'
+            : proof.status === 'verified'
+              ? 'verified'
+              : proof.status === 'rejected'
+                ? 'flagged'
+                : 'self_logged',
+      }
+    })
+    await onSessionsChanged()
+  }
+
   return (
     <div className="flex flex-col pb-24">
       <div className="px-5 pt-4 pb-5">
@@ -378,6 +545,7 @@ export function SessionHistory({
                   stats={stats}
                   onEdit={() => setIsEditing(true)}
                   onDelete={() => setDeleteCandidate(selectedSession)}
+                  onProofChanged={handleProofChanged}
                 />
               )}
             </>
