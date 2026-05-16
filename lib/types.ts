@@ -1,5 +1,18 @@
 import type { Range, TrainingType, Zone } from '@/lib/data'
 
+export type ProofLevel = 'basic' | 'external_link'
+export type ProofStatus = 'none' | 'submitted' | 'verified' | 'rejected'
+
+export interface SessionProof {
+  level: ProofLevel
+  status: ProofStatus
+  url: string | null
+  platform: string | null
+  submittedAt: string | null
+  verifiedAt: string | null
+  rejectionReason: string | null
+}
+
 export interface Profile {
   id: string
   full_name: string | null
@@ -19,6 +32,7 @@ export interface Session {
   total_attempts: number
   total_makes: number
   accuracy: number
+  proof: SessionProof
   verification_status: 'self_logged' | 'proof_added' | 'verified' | 'flagged'
   created_at: string
   updated_at: string

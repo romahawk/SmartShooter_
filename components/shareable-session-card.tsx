@@ -145,9 +145,69 @@ export const ShareableSessionCard = forwardRef<HTMLElement, ShareableSessionCard
       aria-label="SmartShooter shareable session card"
     >
       <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_28%_12%,rgb(255_106_0_/_0.34),transparent_30%),radial-gradient(circle_at_86%_82%,rgb(34_211_238_/_0.22),transparent_26%),linear-gradient(180deg,#171717,#070707_58%,#020202)]" />
-      <div className="absolute left-1/2 top-[17%] -z-10 h-[56%] w-[82%] -translate-x-1/2 rounded-full border border-white/10" />
-      <div className="absolute bottom-[19%] left-1/2 -z-10 h-20 w-[64%] -translate-x-1/2 rounded-t-full border border-white/10 border-b-0" />
-      <div className="absolute inset-x-6 bottom-6 top-6 -z-10 rounded-[22px] border border-white/8" />
+      <svg
+        className="absolute inset-0 -z-10 h-full w-full text-white/[0.075]"
+        viewBox="0 0 390 693"
+        fill="none"
+        aria-hidden="true"
+      >
+        <path
+          d="M42 36H348V657H42V36Z"
+          stroke="currentColor"
+          strokeWidth="1"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          d="M42 346.5H348"
+          stroke="currentColor"
+          strokeWidth="1"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          d="M195 387C217.4 387 235.5 368.9 235.5 346.5C235.5 324.1 217.4 306 195 306C172.6 306 154.5 324.1 154.5 346.5C154.5 368.9 172.6 387 195 387Z"
+          stroke="currentColor"
+          strokeWidth="1"
+          opacity="0.72"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          d="M78 36V153C78 217.6 130.4 270 195 270C259.6 270 312 217.6 312 153V36"
+          stroke="currentColor"
+          strokeWidth="1"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          d="M116 36V125H274V36"
+          stroke="currentColor"
+          strokeWidth="1"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          d="M156 125C156 146.5 173.5 164 195 164C216.5 164 234 146.5 234 125"
+          stroke="currentColor"
+          strokeWidth="1"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          d="M78 657V540C78 475.4 130.4 423 195 423C259.6 423 312 475.4 312 540V657"
+          stroke="currentColor"
+          strokeWidth="1"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          d="M116 657V568H274V657"
+          stroke="currentColor"
+          strokeWidth="1"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          d="M156 568C156 546.5 173.5 529 195 529C216.5 529 234 546.5 234 568"
+          stroke="currentColor"
+          strokeWidth="1"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+      <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgb(7_7_7_/_0.04),rgb(7_7_7_/_0.56)_72%,rgb(7_7_7_/_0.18))]" />
 
       <div className="flex min-h-0 flex-1 flex-col">
         <header className="flex items-start justify-between gap-4">

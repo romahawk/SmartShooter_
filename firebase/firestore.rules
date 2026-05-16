@@ -18,6 +18,10 @@ service cloud.firestore {
       return value is number && value >= 0;
     }
 
+    function validNullableString(value) {
+      return value == null || value is string;
+    }
+
     function validRoundData() {
       return request.resource.data.zone is string
         && request.resource.data.zone.size() > 0
@@ -34,7 +38,48 @@ service cloud.firestore {
         && validNonNegativeNumber(request.resource.data.total_attempts)
         && validNonNegativeNumber(request.resource.data.total_makes)
         && request.resource.data.total_makes <= request.resource.data.total_attempts
+        && validProofData()
         && request.resource.data.verification_status in ['self_logged', 'proof_added', 'verified', 'flagged'];
+    }
+
+    function validProofData() {
+      return request.resource.data.proof is map
+        && request.resource.data.proof.level in ['basic', 'external_link']
+        && request.resource.data.proof.status in ['none', 'submitted', 'verified', 'rejected']
+        && validNullableString(request.resource.data.proof.url)
+        && validNullableString(request.resource.data.proof.platform)
+        && validNullableString(request.resource.data.proof.submittedAt)
+        && validNullableString(request.resource.data.proof.verifiedAt)
+        && validNullableString(request.resource.data.proof.rejectionReason)
+        && (
+          request.resource.data.proof.status != 'none'
+          || (
+            request.resource.data.proof.level == 'basic'
+            && request.resource.data.proof.url == null
+            && request.resource.data.proof.platform == null
+          )
+        )
+        && (
+          request.resource.data.proof.status != 'submitted'
+          || (
+            request.resource.data.proof.level == 'external_link'
+            && request.resource.data.proof.url is string
+            && request.resource.data.proof.url.size() > 0
+            && request.resource.data.proof.platform is string
+            && request.resource.data.proof.platform.size() > 0
+            && request.resource.data.proof.submittedAt is string
+          )
+        );
+    }
+
+    function userWritableProofStatus() {
+      return request.resource.data.proof.status in ['none', 'submitted'];
+    }
+
+    function preservesExistingProofStatus() {
+      return resource.data.proof is map
+        && request.resource.data.proof.status == resource.data.proof.status
+        && request.resource.data.proof.level == resource.data.proof.level;
     }
 
     match /profiles/{userId} {
@@ -47,7 +92,10 @@ service cloud.firestore {
 
     match /sessions/{sessionId} {
       allow read, delete: if ownsExistingUserId();
-      allow create, update: if ownsUserId() && validSessionData();
+      allow create: if ownsUserId() && validSessionData() && userWritableProofStatus();
+      allow update: if ownsUserId()
+        && validSessionData()
+        && (userWritableProofStatus() || preservesExistingProofStatus());
     }
 
     match /rounds/{roundId} {

@@ -19,6 +19,7 @@ import type {
   CreateSessionInput,
   DashboardStats,
   Profile,
+  SessionProof,
   Round,
   Session,
   SessionWithRounds,
@@ -75,12 +76,103 @@ function readNumber(value: unknown, fallback = 0) {
   return typeof value === 'number' ? value : fallback
 }
 
+function readRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null
+}
+
 function timestampToIso(value: unknown) {
   if (value && typeof value === 'object' && 'toDate' in value && typeof value.toDate === 'function') {
     return value.toDate().toISOString()
   }
 
   return typeof value === 'string' ? value : nowIso()
+}
+
+function getEmptyProof(): SessionProof {
+  return {
+    level: 'basic',
+    status: 'none',
+    url: null,
+    platform: null,
+    submittedAt: null,
+    verifiedAt: null,
+    rejectionReason: null,
+  }
+}
+
+function mapProofStatusToVerificationStatus(status: SessionProof['status']): Session['verification_status'] {
+  if (status === 'submitted') return 'proof_added'
+  if (status === 'verified') return 'verified'
+  if (status === 'rejected') return 'flagged'
+  return 'self_logged'
+}
+
+function normalizeProof(value: unknown, verificationStatus: unknown): SessionProof {
+  const proof = readRecord(value)
+  const fallback = getEmptyProof()
+
+  if (!proof) {
+    const legacyStatus = readString(verificationStatus, 'self_logged')
+    if (legacyStatus === 'proof_added') return { ...fallback, level: 'external_link', status: 'submitted' }
+    if (legacyStatus === 'verified') return { ...fallback, level: 'external_link', status: 'verified' }
+    if (legacyStatus === 'flagged') return { ...fallback, status: 'rejected' }
+    return fallback
+  }
+
+  const level = readString(proof.level, fallback.level) === 'external_link' ? 'external_link' : 'basic'
+  const rawStatus = readString(proof.status, fallback.status)
+  const status: SessionProof['status'] =
+    rawStatus === 'submitted' || rawStatus === 'verified' || rawStatus === 'rejected' ? rawStatus : 'none'
+
+  return {
+    level: status === 'none' ? 'basic' : level,
+    status,
+    url: readNullableString(proof.url),
+    platform: readNullableString(proof.platform),
+    submittedAt: proof.submittedAt ? timestampToIso(proof.submittedAt) : null,
+    verifiedAt: proof.verifiedAt ? timestampToIso(proof.verifiedAt) : null,
+    rejectionReason: readNullableString(proof.rejectionReason),
+  }
+}
+
+function proofForFirestore(proof: SessionProof) {
+  return {
+    level: proof.level,
+    status: proof.status,
+    url: proof.url,
+    platform: proof.platform,
+    submittedAt: proof.submittedAt,
+    verifiedAt: proof.verifiedAt,
+    rejectionReason: proof.rejectionReason,
+  }
+}
+
+function assertProofUrl(value: string) {
+  let url: URL
+
+  try {
+    url = new URL(value)
+  } catch {
+    throw new Error('Enter a valid proof URL.')
+  }
+
+  if (!['https:', 'http:'].includes(url.protocol)) {
+    throw new Error('Proof links must start with http:// or https://.')
+  }
+
+  return url
+}
+
+export function detectProofPlatform(value: string) {
+  const host = assertProofUrl(value).hostname.toLowerCase().replace(/^www\./, '')
+
+  if (host.includes('instagram.com')) return 'Instagram'
+  if (host.includes('tiktok.com')) return 'TikTok'
+  if (host.includes('youtube.com') || host.includes('youtu.be')) return 'YouTube'
+  if (host.includes('drive.google.com')) return 'Google Drive'
+  if (host.includes('hudl.com')) return 'Hudl'
+  if (host.includes('x.com') || host.includes('twitter.com')) return 'X'
+  return 'External Link'
 }
 
 function mapProfile(id: string, data: Record<string, unknown>): Profile {
@@ -98,6 +190,7 @@ function mapProfile(id: string, data: Record<string, unknown>): Profile {
 function mapSession(id: string, data: Record<string, unknown>): Session {
   const totalAttempts = readNumber(data.total_attempts)
   const totalMakes = readNumber(data.total_makes)
+  const proof = normalizeProof(data.proof, data.verification_status)
 
   return {
     id,
@@ -108,7 +201,8 @@ function mapSession(id: string, data: Record<string, unknown>): Session {
     total_attempts: totalAttempts,
     total_makes: totalMakes,
     accuracy: readNumber(data.accuracy, accuracy(totalMakes, totalAttempts)),
-    verification_status: readString(data.verification_status, 'self_logged') as Session['verification_status'],
+    proof,
+    verification_status: mapProofStatusToVerificationStatus(proof.status),
     created_at: timestampToIso(data.created_at),
     updated_at: timestampToIso(data.updated_at),
   }
@@ -308,6 +402,7 @@ export async function createSessionWithRounds(input: CreateSessionInput) {
     total_attempts,
     total_makes,
     accuracy: accuracy(total_makes, total_attempts),
+    proof: proofForFirestore(getEmptyProof()),
     verification_status: 'self_logged',
     created_at: serverTimestamp(),
     updated_at: serverTimestamp(),
@@ -336,6 +431,10 @@ export async function updateSessionWithRounds(sessionId: string, input: CreateSe
     query(collection(db, 'rounds'), where('session_id', '==', sessionId), where('user_id', '==', input.userId)),
   )
   const batch = writeBatch(db)
+  const existingSession = await getDoc(sessionRef)
+  const existingProof = existingSession.exists()
+    ? normalizeProof(existingSession.data().proof, existingSession.data().verification_status)
+    : getEmptyProof()
 
   batch.update(sessionRef, {
     user_id: input.userId,
@@ -345,7 +444,8 @@ export async function updateSessionWithRounds(sessionId: string, input: CreateSe
     total_attempts,
     total_makes,
     accuracy: accuracy(total_makes, total_attempts),
-    verification_status: 'self_logged',
+    proof: proofForFirestore(existingProof),
+    verification_status: mapProofStatusToVerificationStatus(existingProof.status),
     updated_at: serverTimestamp(),
   })
 
@@ -364,6 +464,44 @@ export async function updateSessionWithRounds(sessionId: string, input: CreateSe
 
   await batch.commit()
   return { id: sessionId }
+}
+
+export async function submitSessionProofLink(session: SessionWithRounds, urlValue: string) {
+  const trimmedUrl = urlValue.trim()
+  const url = assertProofUrl(trimmedUrl)
+  const platform = detectProofPlatform(trimmedUrl)
+  const submittedAt = nowIso()
+  const proof: SessionProof = {
+    level: 'external_link',
+    status: 'submitted',
+    url: url.toString(),
+    platform,
+    submittedAt,
+    verifiedAt: null,
+    rejectionReason: null,
+  }
+
+  const db = getFirebaseDb()
+  await updateDoc(doc(db, 'sessions', session.id), {
+    proof: proofForFirestore(proof),
+    verification_status: mapProofStatusToVerificationStatus(proof.status),
+    updated_at: serverTimestamp(),
+  })
+
+  return proof
+}
+
+export async function removeSessionProofLink(session: SessionWithRounds) {
+  const proof = getEmptyProof()
+  const db = getFirebaseDb()
+
+  await updateDoc(doc(db, 'sessions', session.id), {
+    proof: proofForFirestore(proof),
+    verification_status: mapProofStatusToVerificationStatus(proof.status),
+    updated_at: serverTimestamp(),
+  })
+
+  return proof
 }
 
 export async function deleteSessionWithRounds(session: SessionWithRounds) {
