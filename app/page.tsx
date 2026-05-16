@@ -32,9 +32,11 @@ export default function SmartShooterApp() {
   const [unlockedBadges, setUnlockedBadges] = useState<SmartBadge[]>([])
   const earnedBadgeIdsRef = useRef<Set<string> | null>(null)
 
-  const refreshData = useCallback(async () => {
+  const refreshData = useCallback(async (options: { showLoading?: boolean } = {}) => {
     try {
-      setLoadState('loading')
+      if (options.showLoading !== false) {
+        setLoadState('loading')
+      }
       setError('')
       const currentUser = await getCurrentUser()
       if (!currentUser) {
@@ -146,7 +148,7 @@ export default function SmartShooterApp() {
               </div>
             )}
             <button
-              onClick={refreshData}
+              onClick={() => refreshData()}
               className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-bold"
             >
               Retry
@@ -169,12 +171,12 @@ export default function SmartShooterApp() {
             {activeTab === 'log' && (
               <LogSession
                 userId={user.uid}
-                onSessionSaved={refreshData}
+                onSessionSaved={() => refreshData({ showLoading: false })}
                 showFirstSessionGuide={sessions.length === 0}
               />
             )}
             {activeTab === 'history' && (
-              <SessionHistory userId={user.uid} sessions={sessions} onSessionsChanged={refreshData} />
+              <SessionHistory userId={user.uid} sessions={sessions} stats={stats} onSessionsChanged={refreshData} />
             )}
             {activeTab === 'analytics' && (
               <Analytics stats={stats} sessions={sessions} hasSessions={sessions.length > 0} />
