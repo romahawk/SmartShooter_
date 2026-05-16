@@ -5,6 +5,7 @@ import { Calendar, CheckCircle2, Copy, Plus, RotateCcw, Trash2, Target } from 'l
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SectionHeader } from '@/components/ui/section-header'
+import { ShareableSessionCardPanel } from '@/components/shareable-session-card'
 import { RANGES, TRAINING_TYPES, type Range, type TrainingType, type Zone } from '@/lib/data'
 import { createSessionWithRounds, updateSessionWithRounds } from '@/lib/sessions'
 import type { Round as SavedRound, SessionWithRounds } from '@/lib/types'
@@ -30,10 +31,13 @@ interface SequenceRound {
 interface SavedSummary {
   trainingType: TrainingType
   range: Range
+  sessionDate: string
   attempts: number
   makes: number
   accuracy: string
   rounds: number
+  bestZone: string | null
+  weakZone: string | null
 }
 
 const DEFAULT_RANGE: Range = '3PT'
@@ -108,6 +112,39 @@ function calculateSessionTotals(rounds: SequenceRound[]) {
   const accuracy = attempts > 0 ? ((makes / attempts) * 100).toFixed(1) : '0.0'
 
   return { attempts, makes, accuracy }
+}
+
+function calculateZoneHighlights(rounds: SequenceRound[]) {
+  const byZone = new Map<string, { makes: number; attempts: number }>()
+
+  for (const round of rounds) {
+    for (const spot of round.spots) {
+      const current = byZone.get(spot.zone) ?? { makes: 0, attempts: 0 }
+      byZone.set(spot.zone, {
+        makes: current.makes + spot.makes,
+        attempts: current.attempts + spot.attempts,
+      })
+    }
+  }
+
+  const zones = Array.from(byZone.entries())
+    .map(([zone, value]) => ({
+      zone,
+      accuracy: value.attempts > 0 ? (value.makes / value.attempts) * 100 : 0,
+      attempts: value.attempts,
+    }))
+    .filter((zone) => zone.attempts > 0)
+
+  return {
+    bestZone: zones.reduce<typeof zones[number] | null>(
+      (best, zone) => (!best || zone.accuracy > best.accuracy ? zone : best),
+      null,
+    )?.zone ?? null,
+    weakZone: zones.reduce<typeof zones[number] | null>(
+      (weak, zone) => (!weak || zone.accuracy < weak.accuracy ? zone : weak),
+      null,
+    )?.zone ?? null,
+  }
 }
 
 function normalizeRound(roundIndex: number, savedRounds: SavedRound[]): SequenceRound {
@@ -526,6 +563,26 @@ function SessionSavedReward({
           Log Another Session
         </Button>
       </div>
+
+      <div className="mt-5">
+        <SectionHeader
+          eyebrow="Share Card"
+          title="Training receipt"
+          description="Post this to Stories, Reels, TikTok, or your group chat."
+          className="mb-3 text-left"
+        />
+        <ShareableSessionCardPanel
+          session={{
+            session_date: summary.sessionDate,
+            training_type: summary.trainingType,
+            total_attempts: summary.attempts,
+            total_makes: summary.makes,
+            accuracy: summary.accuracy,
+          }}
+          bestZone={summary.bestZone}
+          weakZone={summary.weakZone}
+        />
+      </div>
     </div>
   )
 }
@@ -640,6 +697,7 @@ export function LogSession({
       }
 
       const savedTotals = calculateSessionTotals(rounds)
+      const zoneHighlights = calculateZoneHighlights(rounds)
       const input = {
         userId,
         trainingType,
@@ -667,10 +725,13 @@ export function LogSession({
         setSavedSummary({
           trainingType,
           range: sessionRange,
+          sessionDate,
           attempts: savedTotals.attempts,
           makes: savedTotals.makes,
           accuracy: savedTotals.accuracy,
           rounds: rounds.length,
+          bestZone: zoneHighlights.bestZone,
+          weakZone: zoneHighlights.weakZone,
         })
         setRounds([createDefaultRound(1, shotsPerSpot, sessionRange)])
         setSessionDate(getTodayDateKey())

@@ -1,8 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { CalendarDays, ChevronRight, Crosshair, Flame, Pencil, Trash2, Trophy } from 'lucide-react'
+import { CalendarDays, ChevronRight, Crosshair, Flame, Pencil, Share2, Trash2, Trophy } from 'lucide-react'
 import { LogSession } from '@/components/log-session'
+import { ShareableSessionCardPanel } from '@/components/shareable-session-card'
 import {
   Sheet,
   SheetContent,
@@ -21,7 +22,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { ZONES } from '@/lib/data'
 import { deleteSessionWithRounds } from '@/lib/sessions'
-import type { Round, SessionWithRounds } from '@/lib/types'
+import type { DashboardStats, Round, SessionWithRounds } from '@/lib/types'
 
 function formatLongDate(value: string) {
   return new Date(`${value}T00:00:00`).toLocaleDateString('en-US', {
@@ -133,13 +134,16 @@ function SessionRow({
 
 function SessionDetail({
   session,
+  stats,
   onEdit,
   onDelete,
 }: {
   session: SessionWithRounds
+  stats?: DashboardStats
   onEdit: () => void
   onDelete: () => void
 }) {
+  const [showShareCard, setShowShareCard] = useState(false)
   const groupedRounds = groupSessionRounds(session.rounds)
   const ranges = getSessionRanges(session.rounds)
   const zoneSummary = getSessionZoneSummary(session.rounds)
@@ -209,6 +213,13 @@ function SessionDetail({
 
       <div className="flex gap-2 mb-4">
         <button
+          onClick={() => setShowShareCard((current) => !current)}
+          className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-primary text-primary-foreground text-sm font-bold"
+        >
+          <Share2 className="w-4 h-4" />
+          Share
+        </button>
+        <button
           onClick={onEdit}
           className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-secondary text-foreground text-sm font-bold"
         >
@@ -223,6 +234,21 @@ function SessionDetail({
           Delete
         </button>
       </div>
+
+      {showShareCard && (
+        <div className="mb-5 rounded-[1.25rem] border border-border bg-secondary/40 p-3">
+          <div className="mb-3">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-primary">Share Card</p>
+            <h3 className="mt-1 text-base font-bold text-foreground">Training receipt</h3>
+          </div>
+          <ShareableSessionCardPanel
+            session={session}
+            stats={stats}
+            bestZone={hotZone?.zone}
+            weakZone={focusZone?.zone}
+          />
+        </div>
+      )}
 
       <div className="flex flex-col gap-3">
         {groupedRounds.map((round) => {
@@ -263,10 +289,12 @@ function SessionDetail({
 export function SessionHistory({
   userId,
   sessions,
+  stats,
   onSessionsChanged,
 }: {
   userId: string
   sessions: SessionWithRounds[]
+  stats?: DashboardStats
   onSessionsChanged: () => Promise<void>
 }) {
   const [selectedSession, setSelectedSession] = useState<SessionWithRounds | null>(null)
@@ -347,6 +375,7 @@ export function SessionHistory({
               ) : (
                 <SessionDetail
                   session={selectedSession}
+                  stats={stats}
                   onEdit={() => setIsEditing(true)}
                   onDelete={() => setDeleteCandidate(selectedSession)}
                 />
