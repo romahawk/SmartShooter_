@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import type { User as FirebaseUser } from 'firebase/auth'
 import { User, Settings, Moon, Sun, ChevronRight, Flame, Calendar, Target, LogOut } from 'lucide-react'
@@ -269,6 +270,16 @@ export function Profile({
               <span className="text-xs">Guide</span>
               <ChevronRight className="w-4 h-4 text-muted-foreground" />
             </button>
+          </SettingsRow>
+
+          <SettingsRow label="Player Profile">
+            <Link
+              href="/profile"
+              className="flex items-center gap-2 rounded-lg bg-secondary px-3 py-1.5 text-sm text-foreground"
+            >
+              <span className="text-xs">View</span>
+              <ChevronRight className="w-4 h-4 text-muted-foreground" />
+            </Link>
           </SettingsRow>
 
           <SettingsRow label="Log Out">
