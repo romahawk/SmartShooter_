@@ -1,7 +1,7 @@
 'use client'
 
 import { forwardRef, useCallback, useRef, useState } from 'react'
-import { Check, Download, Flame, Share2, Target, Trophy } from 'lucide-react'
+import { Check, Clipboard, Download, Flame, Share2, Target, Trophy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { DashboardStats, SessionWithRounds } from '@/lib/types'
@@ -107,6 +107,217 @@ async function renderNodeToBlob(node: HTMLElement) {
   } finally {
     URL.revokeObjectURL(url)
   }
+}
+
+function createCanvasBlob(canvas: HTMLCanvasElement) {
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob)
+      else reject(new Error('Could not create the share image.'))
+    }, 'image/png')
+  })
+}
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, radius: number) {
+  ctx.beginPath()
+  ctx.moveTo(x + radius, y)
+  ctx.lineTo(x + width - radius, y)
+  ctx.quadraticCurveTo(x + width, y, x + width, y + radius)
+  ctx.lineTo(x + width, y + height - radius)
+  ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height)
+  ctx.lineTo(x + radius, y + height)
+  ctx.quadraticCurveTo(x, y + height, x, y + height - radius)
+  ctx.lineTo(x, y + radius)
+  ctx.quadraticCurveTo(x, y, x + radius, y)
+  ctx.closePath()
+}
+
+function drawText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  options: {
+    size: number
+    weight?: number
+    color?: string
+    align?: CanvasTextAlign
+    family?: string
+    maxWidth?: number
+  },
+) {
+  ctx.fillStyle = options.color ?? '#ffffff'
+  ctx.textAlign = options.align ?? 'left'
+  ctx.textBaseline = 'top'
+  ctx.font = `${options.weight ?? 700} ${options.size}px ${options.family ?? 'Inter, Arial, sans-serif'}`
+  ctx.fillText(text, x, y, options.maxWidth)
+}
+
+function drawCourtContour(ctx: CanvasRenderingContext2D) {
+  ctx.save()
+  ctx.strokeStyle = 'rgba(255,255,255,0.075)'
+  ctx.lineWidth = 2
+  ctx.strokeRect(116, 100, 848, 1720)
+  ctx.beginPath()
+  ctx.moveTo(116, 960)
+  ctx.lineTo(964, 960)
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.arc(540, 960, 112, 0, Math.PI * 2)
+  ctx.stroke()
+
+  for (const top of [100, 1820]) {
+    const sign = top === 100 ? 1 : -1
+    ctx.beginPath()
+    ctx.moveTo(216, top)
+    ctx.lineTo(216, top + sign * 325)
+    ctx.bezierCurveTo(216, top + sign * 505, 360, top + sign * 650, 540, top + sign * 650)
+    ctx.bezierCurveTo(720, top + sign * 650, 864, top + sign * 505, 864, top + sign * 325)
+    ctx.lineTo(864, top)
+    ctx.stroke()
+
+    ctx.strokeRect(322, sign > 0 ? top : top - 248, 436, 248)
+    ctx.beginPath()
+    ctx.arc(540, top + sign * 248, 108, sign > 0 ? 0 : Math.PI, sign > 0 ? Math.PI : Math.PI * 2)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+async function renderShareableCardToBlob({
+  session,
+  currentStreak,
+  weeklyProgress,
+  weeklyShotGoal,
+  bestZone,
+  weakZone,
+  motivationalLine,
+}: ShareableSessionCardProps) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 1080
+  canvas.height = 1920
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Canvas export is unavailable in this browser.')
+
+  const bg = ctx.createLinearGradient(0, 0, 0, canvas.height)
+  bg.addColorStop(0, '#171717')
+  bg.addColorStop(0.58, '#070707')
+  bg.addColorStop(1, '#020202')
+  ctx.fillStyle = bg
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+  const orangeGlow = ctx.createRadialGradient(300, 180, 0, 300, 180, 520)
+  orangeGlow.addColorStop(0, 'rgba(255,106,0,0.36)')
+  orangeGlow.addColorStop(1, 'rgba(255,106,0,0)')
+  ctx.fillStyle = orangeGlow
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+  const cyanGlow = ctx.createRadialGradient(930, 1540, 0, 930, 1540, 430)
+  cyanGlow.addColorStop(0, 'rgba(34,211,238,0.22)')
+  cyanGlow.addColorStop(1, 'rgba(34,211,238,0)')
+  ctx.fillStyle = cyanGlow
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+  drawCourtContour(ctx)
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)'
+  ctx.lineWidth = 2
+  roundRect(ctx, 72, 72, 936, 1776, 62)
+  ctx.stroke()
+
+  ctx.fillStyle = '#ff6a00'
+  ctx.beginPath()
+  ctx.arc(136, 122, 34, 0, Math.PI * 2)
+  ctx.fill()
+  drawText(ctx, '◎', 122, 105, { size: 28, weight: 900, color: '#170700' })
+  drawText(ctx, 'SmartShooter', 190, 105, { size: 34, weight: 900 })
+
+  ctx.fillStyle = 'rgba(255,255,255,0.08)'
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)'
+  roundRect(ctx, 650, 90, 300, 64, 32)
+  ctx.fill()
+  ctx.stroke()
+  drawText(ctx, 'TRAINING RECEIPT', 800, 112, { size: 20, weight: 900, color: 'rgba(255,255,255,0.72)', align: 'center' })
+
+  drawText(ctx, formatShareDate(session.session_date).toUpperCase(), 96, 190, { size: 26, weight: 900, color: 'rgba(255,255,255,0.54)' })
+  drawText(ctx, String(session.training_type).toUpperCase(), 96, 336, { size: 28, weight: 900, color: '#22d3ee' })
+  drawText(ctx, `${formatAccuracy(session.accuracy)}%`, 96, 420, { size: 138, weight: 900 })
+  drawText(ctx, 'shooting accuracy', 96, 604, { size: 34, weight: 700, color: 'rgba(255,255,255,0.62)' })
+
+  const statCards = [
+    { x: 96, y: 720, label: 'SHOTS', value: session.total_attempts },
+    { x: 558, y: 720, label: 'MAKES', value: session.total_makes },
+  ]
+  for (const card of statCards) {
+    ctx.fillStyle = 'rgba(255,255,255,0.08)'
+    ctx.strokeStyle = 'rgba(255,255,255,0.1)'
+    roundRect(ctx, card.x, card.y, 390, 200, 36)
+    ctx.fill()
+    ctx.stroke()
+    drawText(ctx, String(card.value), card.x + 42, card.y + 46, { size: 70, weight: 900 })
+    drawText(ctx, card.label, card.x + 42, card.y + 138, { size: 22, weight: 900, color: 'rgba(255,255,255,0.52)' })
+  }
+
+  let cursorY = 960
+  if (currentStreak && currentStreak > 0) {
+    ctx.fillStyle = 'rgba(255,106,0,0.14)'
+    ctx.strokeStyle = 'rgba(255,106,0,0.24)'
+    roundRect(ctx, 96, cursorY, 888, 122, 34)
+    ctx.fill()
+    ctx.stroke()
+    drawText(ctx, 'CURRENT STREAK', 190, cursorY + 43, { size: 24, weight: 900, color: 'rgba(255,255,255,0.66)' })
+    drawText(ctx, `${currentStreak}d`, 930, cursorY + 35, { size: 38, weight: 900, align: 'right' })
+    cursorY += 150
+  }
+
+  if (weeklyProgress !== undefined && weeklyShotGoal !== undefined) {
+    const progress = clampProgress(weeklyProgress)
+    ctx.fillStyle = 'rgba(255,255,255,0.08)'
+    ctx.strokeStyle = 'rgba(255,255,255,0.1)'
+    roundRect(ctx, 96, cursorY, 888, 156, 34)
+    ctx.fill()
+    ctx.stroke()
+    drawText(ctx, 'WEEKLY GOAL', 142, cursorY + 36, { size: 24, weight: 900, color: 'rgba(255,255,255,0.62)' })
+    drawText(ctx, `${Math.round(progress)}%`, 930, cursorY + 34, { size: 26, weight: 900, align: 'right' })
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'
+    roundRect(ctx, 142, cursorY + 96, 796, 18, 9)
+    ctx.fill()
+    ctx.fillStyle = '#22d3ee'
+    roundRect(ctx, 142, cursorY + 96, 796 * (progress / 100), 18, 9)
+    ctx.fill()
+    cursorY += 184
+  }
+
+  if (bestZone || weakZone) {
+    const zoneCards = [
+      bestZone ? { x: 96, label: 'BEST ZONE', value: bestZone, color: '#22c55e' } : null,
+      weakZone ? { x: 558, label: 'FOCUS ZONE', value: weakZone, color: '#facc15' } : null,
+    ].filter(Boolean) as Array<{ x: number; label: string; value: string; color: string }>
+    for (const zone of zoneCards) {
+      ctx.fillStyle = 'rgba(255,255,255,0.08)'
+      ctx.strokeStyle = 'rgba(255,255,255,0.1)'
+      roundRect(ctx, zone.x, cursorY, 390, 144, 34)
+      ctx.fill()
+      ctx.stroke()
+      drawText(ctx, zone.label, zone.x + 36, cursorY + 32, { size: 18, weight: 900, color: zone.color })
+      drawText(ctx, zone.value, zone.x + 36, cursorY + 76, { size: 30, weight: 900, maxWidth: 320 })
+    }
+  }
+
+  const line = motivationalLine || getMotivation(session)
+  drawText(ctx, line, 96, 1660, { size: 48, weight: 900, maxWidth: 860 })
+  ctx.strokeStyle = 'rgba(255,255,255,0.1)'
+  ctx.beginPath()
+  ctx.moveTo(96, 1760)
+  ctx.lineTo(984, 1760)
+  ctx.stroke()
+  drawText(ctx, 'PROOF YOU PUT IN SHOTS.', 96, 1802, { size: 22, weight: 900, color: 'rgba(255,255,255,0.5)' })
+  ctx.fillStyle = '#ffffff'
+  roundRect(ctx, 590, 1782, 360, 54, 27)
+  ctx.fill()
+  drawText(ctx, 'TRACKED WITH SMARTSHOOTER', 770, 1800, { size: 18, weight: 900, color: '#000000', align: 'center' })
+
+  return createCanvasBlob(canvas)
 }
 
 async function downloadBlob(blob: Blob, fileName: string) {
@@ -323,13 +534,28 @@ export function ShareableSessionCardPanel({
   className?: string
 }) {
   const cardRef = useRef<HTMLElement>(null)
-  const [status, setStatus] = useState<'idle' | 'rendering' | 'shared' | 'downloaded' | 'error'>('idle')
+  const [status, setStatus] = useState<'idle' | 'rendering' | 'shared' | 'downloaded' | 'copied' | 'unsupported' | 'error'>('idle')
 
   const createImage = useCallback(async () => {
     if (!cardRef.current) throw new Error('Share card is not ready yet.')
     setStatus('rendering')
-    return renderNodeToBlob(cardRef.current)
-  }, [])
+    const renderInput = {
+      session,
+      currentStreak: stats?.currentStreak,
+      weeklyProgress: stats?.weeklyProgress,
+      weeklyShotGoal: stats?.weeklyShotGoal,
+      bestZone: bestZone ?? stats?.bestZone,
+      weakZone: weakZone ?? stats?.weakestZone,
+      motivationalLine,
+    }
+
+    try {
+      return await renderNodeToBlob(cardRef.current)
+    } catch (error) {
+      console.warn('Falling back to canvas share card renderer.', error)
+      return renderShareableCardToBlob(renderInput)
+    }
+  }, [bestZone, motivationalLine, session, stats, weakZone])
 
   const downloadCard = useCallback(async () => {
     try {
@@ -337,6 +563,7 @@ export function ShareableSessionCardPanel({
       await downloadBlob(blob, getSessionFileName(session))
       setStatus('downloaded')
     } catch {
+      console.error('Unable to download share card.')
       setStatus('error')
     }
   }, [createImage, session])
@@ -345,34 +572,55 @@ export function ShareableSessionCardPanel({
     try {
       const blob = await createImage()
       const file = new File([blob], getSessionFileName(session), { type: 'image/png' })
-      const shareData = {
+      const shareData: ShareData = {
         title: 'SmartShooter session',
-        text: 'Proof you put in shots. Tracked with SmartShooter.',
         files: [file],
       }
 
-      if (navigator.canShare?.(shareData)) {
+      if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
         await navigator.share(shareData)
         setStatus('shared')
         return
       }
 
-      await downloadBlob(blob, getSessionFileName(session))
-      setStatus('downloaded')
+      setStatus('unsupported')
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') {
         setStatus('idle')
         return
       }
+      console.error('Unable to share card.', error)
       setStatus('error')
     }
   }, [createImage, session])
+
+  const copyCardImage = useCallback(async () => {
+    try {
+      if (!navigator.clipboard || typeof ClipboardItem === 'undefined') {
+        setStatus('unsupported')
+        return
+      }
+
+      const blob = await createImage()
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          [blob.type]: blob,
+        }),
+      ])
+      setStatus('copied')
+    } catch (error) {
+      console.error('Unable to copy share card image.', error)
+      setStatus('error')
+    }
+  }, [createImage])
 
   const statusLabel = {
     idle: '',
     rendering: 'Creating image...',
     shared: 'Share sheet opened.',
+    copied: 'Card image copied.',
     downloaded: 'PNG saved.',
+    unsupported: 'Image sharing is not available in this browser. Try mobile share or PNG.',
     error: 'Image export failed. Try download again.',
   }[status]
 
@@ -389,10 +637,14 @@ export function ShareableSessionCardPanel({
         motivationalLine={motivationalLine}
       />
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-3 gap-2">
         <Button onClick={shareCard} disabled={status === 'rendering'} size="lg">
           {status === 'shared' ? <Check className="size-4" /> : <Share2 className="size-4" />}
           Share
+        </Button>
+        <Button onClick={copyCardImage} disabled={status === 'rendering'} variant="secondary" size="lg">
+          {status === 'copied' ? <Check className="size-4" /> : <Clipboard className="size-4" />}
+          Copy
         </Button>
         <Button onClick={downloadCard} disabled={status === 'rendering'} variant="secondary" size="lg">
           {status === 'downloaded' ? <Check className="size-4" /> : <Download className="size-4" />}
