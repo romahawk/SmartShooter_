@@ -4,14 +4,16 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { Target } from 'lucide-react'
-import { onAuthStateChanged, signInWithEmailAndPassword } from 'firebase/auth'
+import { onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/auth'
 import { getFirebaseAuth } from '@/lib/firebase/client'
+import { getAuthErrorMessage } from '@/lib/auth-errors'
 
 export default function LoginPage() {
   const router = useRouter()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
@@ -34,6 +36,7 @@ export default function LoginPage() {
     event.preventDefault()
     setLoading(true)
     setError('')
+    setMessage('')
 
     try {
       const auth = getFirebaseAuth()
@@ -41,9 +44,26 @@ export default function LoginPage() {
       router.replace('/')
       router.refresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to log in.')
+      setError(getAuthErrorMessage(err, 'Unable to log in.'))
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function handlePasswordReset() {
+    setError('')
+    setMessage('')
+
+    if (!email.trim()) {
+      setError('Enter your email above, then tap "Forgot password?" again.')
+      return
+    }
+
+    try {
+      await sendPasswordResetEmail(getFirebaseAuth(), email.trim())
+      setMessage('If an account exists for that email, a reset link is on its way.')
+    } catch (err) {
+      setError(getAuthErrorMessage(err, 'Unable to send a reset email.'))
     }
   }
 
@@ -60,10 +80,11 @@ export default function LoginPage() {
 
         <form onSubmit={handleSubmit} className="premium-card rounded-xl p-5 border flex flex-col gap-4">
           <div>
-            <label className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-1.5 block">
+            <label htmlFor="login-email" className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-1.5 block">
               Email
             </label>
             <input
+              id="login-email"
               type="email"
               autoComplete="email"
               value={email}
@@ -74,10 +95,11 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-1.5 block">
+            <label htmlFor="login-password" className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-1.5 block">
               Password
             </label>
             <input
+              id="login-password"
               type="password"
               autoComplete="current-password"
               value={password}
@@ -87,7 +109,16 @@ export default function LoginPage() {
             />
           </div>
 
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          <button
+            type="button"
+            onClick={handlePasswordReset}
+            className="-mt-2 self-end text-xs font-semibold text-primary"
+          >
+            Forgot password?
+          </button>
+
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {message && <p role="status" className="text-sm text-primary">{message}</p>}
 
           <button
             type="submit"

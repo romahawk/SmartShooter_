@@ -270,7 +270,19 @@ function mapRound(id: string, data: Record<string, unknown>): Round {
   }
 }
 
+function assertSessionDate(sessionDate: string | undefined) {
+  if (!sessionDate) return
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(sessionDate)) {
+    throw new Error('Choose a valid session date.')
+  }
+  const tomorrow = toDateKey(new Date(Date.now() + DAY_MS))
+  if (sessionDate > tomorrow) {
+    throw new Error('Session date cannot be in the future.')
+  }
+}
+
 function validateRounds(input: CreateSessionInput) {
+  assertSessionDate(input.sessionDate)
   const validRounds = input.rounds.map((round, index) => {
     const attempts = Number(round.attempts)
     const makes = Number(round.makes)
@@ -709,6 +721,14 @@ export async function deleteSessionWithRounds(session: SessionWithRounds) {
   }
 
   await batch.commit()
+
+  // Best effort: remove proof images so they are not orphaned in Storage.
+  if (session.proof.screenshots.length > 0) {
+    const storage = getFirebaseStorage()
+    await Promise.allSettled(
+      session.proof.screenshots.map((screenshot) => deleteObject(ref(storage, screenshot.storagePath))),
+    )
+  }
 }
 
 export function aggregateDashboardStats(sessions: SessionWithRounds[], weeklyShotGoal: number): DashboardStats {

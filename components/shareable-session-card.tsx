@@ -4,7 +4,7 @@ import { forwardRef, useCallback, useRef, useState } from 'react'
 import { Check, Clipboard, Download, Flame, Share2, Target, Trophy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import type { DashboardStats, SessionWithRounds } from '@/lib/types'
+import type { DashboardStats } from '@/lib/types'
 
 export interface ShareableSession {
   session_date: string

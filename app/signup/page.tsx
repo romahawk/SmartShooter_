@@ -7,6 +7,7 @@ import { Target } from 'lucide-react'
 import { createUserWithEmailAndPassword, onAuthStateChanged, updateProfile } from 'firebase/auth'
 import { getFirebaseAuth } from '@/lib/firebase/client'
 import { ensureProfile } from '@/lib/sessions'
+import { getAuthErrorMessage } from '@/lib/auth-errors'
 
 export default function SignupPage() {
   const router = useRouter()
@@ -50,7 +51,7 @@ export default function SignupPage() {
       router.replace('/')
       router.refresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to create your account.')
+      setError(getAuthErrorMessage(err, 'Unable to create your account.'))
     } finally {
       setLoading(false)
     }
@@ -69,10 +70,11 @@ export default function SignupPage() {
 
         <form onSubmit={handleSubmit} className="premium-card rounded-xl p-5 border flex flex-col gap-4">
           <div>
-            <label className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-1.5 block">
+            <label htmlFor="signup-name" className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-1.5 block">
               Name
             </label>
             <input
+              id="signup-name"
               type="text"
               autoComplete="name"
               value={fullName}
@@ -82,10 +84,11 @@ export default function SignupPage() {
           </div>
 
           <div>
-            <label className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-1.5 block">
+            <label htmlFor="signup-email" className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-1.5 block">
               Email
             </label>
             <input
+              id="signup-email"
               type="email"
               autoComplete="email"
               value={email}
@@ -96,10 +99,11 @@ export default function SignupPage() {
           </div>
 
           <div>
-            <label className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-1.5 block">
+            <label htmlFor="signup-password" className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-1.5 block">
               Password
             </label>
             <input
+              id="signup-password"
               type="password"
               autoComplete="new-password"
               minLength={6}
@@ -110,8 +114,8 @@ export default function SignupPage() {
             />
           </div>
 
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          {message && <p className="text-sm text-primary">{message}</p>}
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {message && <p role="status" className="text-sm text-primary">{message}</p>}
 
           <button
             type="submit"

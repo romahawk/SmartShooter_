@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import type { User as FirebaseUser } from 'firebase/auth'
-import { User, Settings, Moon, Sun, ChevronRight, Flame, Calendar, Target, LogOut } from 'lucide-react'
+import { User, Moon, Sun, ChevronRight, Flame, Calendar, Target, LogOut } from 'lucide-react'
 import { signOut as firebaseSignOut } from 'firebase/auth'
 import { getFirebaseAuth } from '@/lib/firebase/client'
 import { updateWeeklyShotGoal } from '@/lib/sessions'
@@ -255,11 +255,11 @@ export function Profile({
           </SettingsRow>
 
           <SettingsRow label="Notifications">
-            <ChevronRight className="w-4 h-4 text-muted-foreground" />
+            <span className="text-xs text-muted-foreground">Coming soon</span>
           </SettingsRow>
 
           <SettingsRow label="Export Data">
-            <ChevronRight className="w-4 h-4 text-muted-foreground" />
+            <span className="text-xs text-muted-foreground">Coming soon</span>
           </SettingsRow>
 
           <SettingsRow label="About SmartShooter">
