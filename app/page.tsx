@@ -131,7 +131,7 @@ export default function SmartShooterApp() {
           <div className="premium-card border rounded-xl p-5 text-center">
             <h1 className="text-lg font-bold mb-2">Could not load SmartShooter</h1>
             <p className="text-sm text-muted-foreground mb-4">{error}</p>
-            {error.includes('Missing Firebase environment variables') && (
+            {error.includes('Missing or placeholder Firebase config') && (
               <div className="text-left bg-secondary rounded-lg p-3 mb-4">
                 <p className="text-xs text-muted-foreground mb-2">Create `.env.local` in the project root:</p>
                 <pre className="text-[11px] text-foreground whitespace-pre-wrap">

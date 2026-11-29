@@ -160,9 +160,6 @@ export function Dashboard({
   const weeklyStatusText = stats.weeklyProgress >= 100
     ? `Weekly goal exceeded by ${extraShots} shots`
     : `${shotsRemaining} shots to this week's goal`
-  const weeklyStatus = stats.weeklyProgress >= 100
-    ? 'Weekly goal complete'
-    : `${shotsRemaining} shots to this week’s goal`
 
   return (
     <div className="flex flex-col pb-24 md:pb-10">

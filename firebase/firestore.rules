@@ -42,6 +42,15 @@ service cloud.firestore {
         && request.resource.data.verification_status in ['self_logged', 'proof_added', 'verified', 'flagged'];
     }
 
+    // Only a trusted reviewer (Admin SDK) may set 'verified' or 'flagged'.
+    function userWritableVerificationStatus() {
+      return request.resource.data.verification_status in ['self_logged', 'proof_added'];
+    }
+
+    function preservesExistingVerificationStatus() {
+      return request.resource.data.verification_status == resource.data.verification_status;
+    }
+
     function validProofData() {
       return request.resource.data.proof is map
         && request.resource.data.proof.level in ['basic', 'external_link', 'screenshots']
@@ -91,7 +100,8 @@ service cloud.firestore {
     function preservesExistingProofStatus() {
       return resource.data.proof is map
         && request.resource.data.proof.status == resource.data.proof.status
-        && request.resource.data.proof.level == resource.data.proof.level;
+        && request.resource.data.proof.level == resource.data.proof.level
+        && request.resource.data.proof.url == resource.data.proof.url;
     }
 
     match /profiles/{userId} {
@@ -104,15 +114,22 @@ service cloud.firestore {
 
     match /sessions/{sessionId} {
       allow read, delete: if ownsExistingUserId();
-      allow create: if ownsUserId() && validSessionData() && userWritableProofStatus();
-      allow update: if ownsUserId()
+      allow create: if ownsUserId()
         && validSessionData()
-        && (userWritableProofStatus() || preservesExistingProofStatus());
+        && userWritableProofStatus()
+        && userWritableVerificationStatus();
+      // ownsExistingUserId() stops another user from taking over a document by rewriting user_id.
+      allow update: if ownsExistingUserId()
+        && ownsUserId()
+        && validSessionData()
+        && (userWritableProofStatus() || preservesExistingProofStatus())
+        && (userWritableVerificationStatus() || preservesExistingVerificationStatus());
     }
 
     match /rounds/{roundId} {
       allow read, delete: if ownsExistingUserId();
-      allow create, update: if ownsUserId() && validRoundData();
+      allow create: if ownsUserId() && validRoundData();
+      allow update: if ownsExistingUserId() && ownsUserId() && validRoundData();
     }
   }
 }

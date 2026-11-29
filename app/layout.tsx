@@ -11,7 +11,6 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: 'SmartShooter - Basketball Shooting Intelligence',
   description: 'Performance analytics for serious basketball athletes. Track, analyze, and improve your shooting.',
-  generator: 'v0.app',
   icons: {
     icon: [
       {
@@ -35,8 +34,7 @@ export const viewport: Viewport = {
   themeColor: '#0a0a0a',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  viewportFit: 'cover',
 }
 
 export default function RootLayout({

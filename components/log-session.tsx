@@ -485,9 +485,10 @@ function SessionDatePicker({
           id="session-date"
           type="date"
           value={value}
+          max={getTodayDateKey()}
           onClick={openPicker}
           onChange={(event) => onChange(event.target.value)}
-          className="w-full cursor-pointer rounded-xl border border-border bg-secondary px-3 py-3 pr-11 text-sm font-bold text-foreground [color-scheme:dark] focus:border-primary focus:outline-none"
+          className="w-full cursor-pointer rounded-xl border border-border bg-secondary px-3 py-3 pr-11 text-sm font-bold text-foreground focus:border-primary focus:outline-none"
         />
         <button
           type="button"
